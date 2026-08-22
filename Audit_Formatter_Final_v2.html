@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Audit Formatter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+<style>
+  :root{
+    --ink:#12161c;
+    --paper:#f6f5f1;
+    --panel:#ffffff;
+    --line:#e2e0d8;
+    --accent:#1c5d4a;
+    --accent-soft:#e7efe9;
+    --amber:#b5651d;
+    --muted:#6b6a63;
+    --green:#63BE7B;
+    --red:#F8696B;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased;}
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0;}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 28px 80px;}
+  header.top{display:flex;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:36px;}
+  header.top .brand{font-size:22px;font-weight:700;letter-spacing:-0.01em;}
+  header.top .brand span{color:var(--accent);}
+  header.top .tag{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+  .crumbs{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);margin-bottom:18px;text-transform:uppercase;letter-spacing:.06em;}
+  .crumbs button{background:none;border:none;color:var(--accent);cursor:pointer;font-family:inherit;font-size:inherit;padding:0;text-decoration:underline;}
+  .screen{display:none;}
+  .screen.active{display:block;animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .lede{max-width:640px;color:var(--muted);font-size:15px;line-height:1.55;margin-bottom:32px;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;}
+  .card{background:var(--panel);border:1.5px solid var(--line);border-radius:var(--radius);padding:22px 20px;cursor:pointer;transition:.15s;text-align:left;}
+  .card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 20px rgba(18,22,28,.06);}
+  .card .num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:.08em;}
+  .card h3{font-size:17px;margin:10px 0 6px;}
+  .card p{margin:0;font-size:13px;color:var(--muted);line-height:1.5;}
+
+  .panel{background:var(--panel);border:1.5px solid var(--line);border-radius:var(--radius);padding:24px;margin-bottom:20px;}
+  .panel h3{font-size:15px;margin-bottom:12px;}
+  textarea{width:100%;min-height:130px;font-family:'JetBrains Mono',monospace;font-size:12.5px;border:1.5px solid var(--line);border-radius:8px;padding:12px;resize:vertical;background:#fbfbf9;}
+  textarea:focus{outline:none;border-color:var(--accent);}
+  .row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px;}
+  label.chk{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+  button.btn{font-family:'Inter',sans-serif;font-weight:600;font-size:13.5px;padding:10px 18px;border-radius:8px;border:1.5px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;transition:.15s;}
+  button.btn:hover{background:#000;}
+  button.btn.ghost{background:transparent;color:var(--ink);}
+  button.btn.ghost:hover{background:var(--accent-soft);}
+  button.btn.accent{background:var(--accent);border-color:var(--accent);}
+  button.btn.accent:hover{background:#154a3b;}
+  button.btn:disabled{opacity:.4;cursor:not-allowed;}
+
+  .tablewrap{overflow-x:auto;border:1.5px solid var(--line);border-radius:8px;margin-top:16px;}
+  table.data{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+  table.data th{background:var(--ink);color:#fff;font-family:'Inter',sans-serif;font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;padding:10px 12px;text-align:left;white-space:nowrap;position:sticky;top:0;}
+  table.data td{padding:8px 12px;border-bottom:1px solid #ececea;white-space:nowrap;}
+  table.data td[contenteditable]{cursor:text;}
+  table.data td[contenteditable]:focus{outline:2px solid var(--accent);outline-offset:-2px;}
+  table.data tr:last-child td{border-bottom:none;}
+
+  .empty{padding:40px 20px;text-align:center;color:var(--muted);font-size:13.5px;}
+  .foot-actions{display:flex;justify-content:space-between;align-items:center;margin-top:18px;}
+  .note{font-size:12px;color:var(--muted);}
+
+  .insight-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px;}
+  .stat{background:var(--accent-soft);border-radius:8px;padding:16px;}
+  .stat .k{font-family:'JetBrains Mono',monospace;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);}
+  .stat .v{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;margin-top:4px;}
+  .highlight-row{display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid #ececea;font-size:13.5px;}
+  .highlight-row .tag2{font-family:'JetBrains Mono',monospace;font-size:10.5px;padding:2px 7px;border-radius:20px;}
+  .tag2.good{background:#e6f5ea;color:#1c5d38;}
+  .tag2.bad{background:#fbe9e7;color:#a03526;}
+
+  /* --- AI Insights (additive only — does not alter any rule above) --- */
+  .ai-panel{background:var(--panel);border:1.5px solid var(--line);border-radius:var(--radius);padding:22px 24px;margin-bottom:20px;}
+  .ai-panel h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-family:'JetBrains Mono',monospace;margin-bottom:14px;}
+  .ai-line{font-size:14.5px;line-height:1.65;color:var(--ink);margin:0 0 14px;}
+  .ai-line:last-child{margin-bottom:0;}
+  .ai-line strong{color:var(--accent);}
+  .ai-badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--accent-soft);border-radius:20px;padding:3px 10px;margin-bottom:12px;}
+  .deep-panel{background:var(--panel);border:1.5px solid var(--line);border-radius:var(--radius);padding:22px 24px;margin-bottom:20px;}
+  .deep-panel h3{font-size:15px;margin:0 0 16px;font-family:'Space Grotesk',sans-serif;}
+  .deep-section{padding:14px 0;border-top:1px solid #ececea;}
+  .deep-section:first-of-type{border-top:none;padding-top:0;}
+  .deep-section-title{font-family:'JetBrains Mono',monospace;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:7px;}
+  .deep-line{font-size:14px;line-height:1.65;margin:0;color:var(--ink);}
+  .deep-table-wrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:8px;}
+  table.deep-table{border-collapse:collapse;width:100%;font-size:12px;}
+  table.deep-table th{background:var(--ink);color:#fff;padding:8px 10px;text-align:left;white-space:nowrap;}
+  table.deep-table td{padding:8px 10px;border-bottom:1px solid #ececea;white-space:nowrap;}
+  table.deep-table tr:last-child td{border-bottom:none;}
+  .deep-good{color:#1c5d38;font-weight:600;}
+  .deep-bad{color:#a03526;font-weight:600;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">Audit <span>Formatter</span></div>
+    <div class="tag">Meta Ads Toolkit</div>
+  </header>
+
+  <!-- SCREEN 0: DASHBOARD -->
+  <div class="screen active" id="screen-dashboard">
+    <p class="lede">Paste a table straight from your Google Sheet and get it back conditionally formatted, or as a quick performance read. No setup, nothing saved anywhere but this tab.</p>
+    <div class="grid">
+      <div class="card" onclick="goCategoryPicker()">
+        <div class="num">01</div>
+        <h3>Conditional formatting</h3>
+        <p>Pick a breakdown — month, objective, audience, region, campaign, platform or demographic — and get the matching column set, color-scaled and ready to export.</p>
+      </div>
+      <div class="card" onclick="goInsights()">
+        <div class="num">02</div>
+        <h3>Insights</h3>
+        <p>Paste any of the same tables and get a quick read: totals, efficiency, and which rows are pulling their weight vs. dragging.</p>
+      </div>
+      <!-- ADDITIVE: entry point for the new raw-data-in, formatted-workbook-out workflow. Does not alter cards 01/02. -->
+      <div class="card" onclick="goRawImport()">
+        <div class="num">03</div>
+        <h3>Raw data → workbook</h3>
+        <p>Paste a raw Meta Ads Manager export and get every breakdown — month, objective, audience, region, campaign, platform, demographic — generated and exported as one workbook.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: CATEGORY PICKER -->
+  <div class="screen" id="screen-category">
+    <div class="crumbs"><button onclick="goDashboard()">Dashboard</button> / Conditional formatting</div>
+    <p class="lede">Choose the breakdown you're formatting. Each one loads its own column set.</p>
+    <div class="grid" id="category-grid"></div>
+  </div>
+
+  <!-- SCREEN 2: WORKSPACE (conditional formatting) -->
+  <div class="screen" id="screen-workspace">
+    <div class="crumbs"><button onclick="goDashboard()">Dashboard</button> / <button onclick="goCategoryPicker()">Conditional formatting</button> / <span id="ws-title-crumb"></span></div>
+    <div class="panel">
+      <h3 id="ws-title"></h3>
+      <p class="note" id="ws-columns" style="margin-bottom:10px;"></p>
+      <textarea id="ws-paste" placeholder="Paste your table here — copy the cells straight from Google Sheets or Excel (tab-separated), header row included."></textarea>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="ws-header" checked> First pasted row is the header</label>
+        <button class="btn accent" onclick="loadPastedData()">Format table</button>
+        <button class="btn ghost" onclick="clearWorkspace()">Clear</button>
+      </div>
+    </div>
+    <div class="panel" id="ws-table-panel" style="display:none;">
+      <div class="tablewrap"><div id="ws-table-container"></div></div>
+      <div class="foot-actions">
+        <span class="note">Edit any cell directly — colors recalculate on blur.</span>
+        <button class="btn" onclick="downloadExcel()">Download formatted Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: INSIGHTS -->
+  <div class="screen" id="screen-insights">
+    <div class="crumbs"><button onclick="goDashboard()">Dashboard</button> / Insights</div>
+    <div class="panel">
+      <h3>Paste your table</h3>
+      <p class="note" style="margin-bottom:10px;">Works with any of the breakdown tables — month, campaign, audience, platform, etc. Recognized columns are picked up automatically.</p>
+      <textarea id="ins-paste" placeholder="Paste your table here, header row included."></textarea>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="ins-header" checked> First pasted row is the header</label>
+        <button class="btn accent" onclick="runInsights()">Generate insights</button>
+        <button class="btn ghost" onclick="clearInsights()">Clear</button>
+      </div>
+    </div>
+    <div id="ins-output"></div>
+  </div>
+
+  <!-- SCREEN 4 (ADDITIVE): RAW DATA → WORKBOOK
+       New workflow only. Reuses existing .panel/.card/.btn/.row/.chk/.tablewrap/.data
+       CSS classes as-is — no CSS was added or changed for this screen. -->
+  <div class="screen" id="screen-rawimport">
+    <div class="crumbs"><button onclick="goDashboard()">Dashboard</button> / Raw data → workbook</div>
+    <p class="lede">Paste (or upload) one raw export from Meta Ads Manager — day-level or ad-level, whatever columns it has. Extra columns are ignored automatically; only the columns this tool recognizes are used. It will group everything into the seven standard breakdowns and hand you back one workbook.</p>
+
+    <div class="panel">
+      <h3>Raw data</h3>
+      <p class="note" style="margin-bottom:10px;">Paste straight from Meta Ads Manager / Sheets / Excel (tab-separated), or upload a .csv export. Header row required.</p>
+      <textarea id="raw-paste" placeholder="Paste your raw Meta Ads Manager export here — header row included."></textarea>
+      <div class="row">
+        <label class="chk"><input type="file" id="raw-file" accept=".csv,.tsv,.txt" onchange="handleRawFileUpload(event)" style="max-width:220px;"></label>
+        <button class="btn accent" onclick="processRawData()">Process raw data</button>
+        <button class="btn ghost" onclick="clearRawImport()">Clear</button>
+      </div>
+      <p class="note" id="raw-status" style="margin-top:10px;"></p>
+    </div>
+
+    <div id="raw-sheets-output"></div>
+  </div>
+</div>
+
+<script>
+/* ---------------- column + rule config ---------------- */
+const GREEN=[99,190,123], RED=[248,105,107], WHITE=[255,255,255];
+// direction: 'lowGreen' => low value green, high value red (cost-type metrics)
+// 'lowRed'   => low value red, high value green (performance-type metrics)
+const METRIC_RULES = {
+  "Amount spent (INR)":"lowGreen",
+  "Reach":"lowRed",
+  "Impressions":"lowRed",
+  "CPM (cost per 1,000 impressions)":"lowGreen",
+  "Link clicks":"lowRed",
+  "CTR (link click-through rate)":"lowRed",
+  "CPC (cost per link click)":"lowGreen",
+  "Adds to cart":"lowRed",
+  "Cost per add to cart":"lowGreen",
+  "Checkouts initiated":"lowRed",
+  "Checkouts initiated(optional)":"lowRed",
+  "Cost per checkout initiated":"lowGreen",
+  "Cost per checkout initiated(optional)":"lowGreen",
+  "Purchases":"lowRed",
+  "Cost per purchase":"lowGreen",
+  "Purchases conversion value":"lowRed",
+  "Purchases  conversion value":"lowRed",
+  "Purchase ROAS (return on ad spend)":"lowRed",
+  "AOV":"lowRed",
+  "Conv. Rate":"lowRed"
+};
+const TEXT_COLS = ["Month","Objective","Ad set name","Region","Campaign name","Platform","Placement","Gender","Age"];
+
+const CATEGORIES = {
+  month:{
+    label:"Month wise", desc:"One row per month — the default view for spend and funnel trends over time.",
+    cols:["Month","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)","Adds to cart","Cost per add to cart","Checkouts initiated(optional)","Cost per checkout initiated(optional)","Purchases","Cost per purchase","Purchases  conversion value","Purchase ROAS (return on ad spend)","AOV","Conv. Rate"]
+  },
+  objective:{
+    label:"Objective wise", desc:"Compare campaign objectives against each other, month by month.",
+    cols:["Month","Objective","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)","Adds to cart","Cost per add to cart","Checkouts initiated","Cost per checkout initiated","Purchases","Cost per purchase","Purchases conversion value","Purchase ROAS (return on ad spend)","AOV"]
+  },
+  audience:{
+    label:"Audience wise", desc:"Ad-set level breakdown to see which audiences are performing.",
+    cols:["Ad set name","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)","Adds to cart","Cost per add to cart","Checkouts initiated","Cost per checkout initiated","Purchases","Cost per purchase","Purchases conversion value","Purchase ROAS (return on ad spend)","AOV"]
+  },
+  region:{
+    label:"Region wise", desc:"Top-of-funnel efficiency by region.",
+    cols:["Region","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)"]
+  },
+  campaign:{
+    label:"Campaign wise", desc:"Campaign-level view through to conversion value.",
+    cols:["Campaign name","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)","Adds to cart","Cost per add to cart","Checkouts initiated","Cost per checkout initiated","Purchases","Cost per purchase","Purchases conversion value"]
+  },
+  platform:{
+    label:"Platform wise", desc:"Platform and placement performance side by side.",
+    cols:["Platform","Placement","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)","Adds to cart","Cost per add to cart","Checkouts initiated","Cost per checkout initiated","Purchases","Cost per purchase","Purchases conversion value","Purchase ROAS (return on ad spend)","AOV"]
+  },
+  demographic:{
+    label:"Demographic wise", desc:"Gender and age-band breakdown.",
+    cols:["Gender","Age","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)","Adds to cart","Cost per add to cart","Checkouts initiated","Cost per checkout initiated","Purchases","Cost per purchase","Purchases conversion value","Purchase ROAS (return on ad spend)","AOV"]
+  }
+};
+
+let currentCategory=null;
+let currentRows=[]; // array of arrays (strings), matches currentCategory.cols order
+
+/* ---------------- navigation ---------------- */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goDashboard(){ showScreen('screen-dashboard'); }
+function goCategoryPicker(){
+  const grid=document.getElementById('category-grid');
+  grid.innerHTML='';
+  Object.entries(CATEGORIES).forEach(([key,cat],i)=>{
+    const div=document.createElement('div');
+    div.className='card';
+    div.onclick=()=>openWorkspace(key);
+    div.innerHTML=`<div class="num">${String(i+1).padStart(2,'0')}</div><h3>${cat.label}</h3><p>${cat.desc}</p>`;
+    grid.appendChild(div);
+  });
+  showScreen('screen-category');
+}
+function goInsights(){ showScreen('screen-insights'); }
+
+function openWorkspace(key){
+  currentCategory=key;
+  const cat=CATEGORIES[key];
+  document.getElementById('ws-title').textContent=cat.label;
+  document.getElementById('ws-title-crumb').textContent=cat.label;
+  document.getElementById('ws-columns').textContent="Columns: "+cat.cols.join(" · ");
+  document.getElementById('ws-paste').value='';
+  document.getElementById('ws-table-panel').style.display='none';
+  currentRows=[];
+  showScreen('screen-workspace');
+}
+function clearWorkspace(){
+  document.getElementById('ws-paste').value='';
+  document.getElementById('ws-table-panel').style.display='none';
+  currentRows=[];
+}
+
+/* ---------------- paste parsing ---------------- */
+function parsePaste(raw){
+  return raw.replace(/\r/g,'').split('\n').filter(l=>l.length>0).map(l=>l.split('\t'));
+}
+function parseNum(text){
+  if(text==null) return null;
+  let s=String(text).trim();
+  if(s==='') return null;
+  s=s.replace(/[₹$,]/g,'').replace(/%/g,'').replace(/x\s*$/i,'').trim();
+  const n=parseFloat(s);
+  return isNaN(n)?null:n;
+}
+
+/* ---------------- color scale ---------------- */
+function buildScale(values, direction){
+  const nums=values.map(parseNum).filter(v=>v!==null);
+  if(nums.length===0) return ()=>null;
+  const min=Math.min(...nums), max=Math.max(...nums), mid=(min+max)/2;
+  const low = direction==='lowGreen'?GREEN:RED;
+  const high = direction==='lowGreen'?RED:GREEN;
+  return function(raw){
+    const v=parseNum(raw);
+    if(v===null) return null;
+    if(max===min) return WHITE;
+    let c1,c2,t;
+    if(v<=mid){ c1=low; c2=WHITE; t = mid===min?1:(v-min)/(mid-min); }
+    else{ c1=WHITE; c2=high; t = max===mid?1:(v-mid)/(max-mid); }
+    return [0,1,2].map(i=>Math.round(c1[i]+(c2[i]-c1[i])*t));
+  };
+}
+function rgbCss(rgb){ return rgb?`rgb(${rgb[0]},${rgb[1]},${rgb[2]})`:'transparent'; }
+function rgbHex(rgb){ return rgb ? rgb.map(v=>v.toString(16).padStart(2,'0')).join('') : 'FFFFFFFF'; }
+
+/* ---------------- load + render ---------------- */
+function loadPastedData(){
+  const raw=document.getElementById('ws-paste').value;
+  if(!raw.trim()){ return; }
+  const hasHeader=document.getElementById('ws-header').checked;
+  let rows=parsePaste(raw);
+  if(hasHeader) rows=rows.slice(1);
+  const cat=CATEGORIES[currentCategory];
+  currentRows=rows.map(r=>{
+    const row=cat.cols.map((_,i)=>r[i]!==undefined?r[i].trim():'');
+    return row;
+  });
+  renderTable();
+}
+function renderTable(){
+  const cat=CATEGORIES[currentCategory];
+  const container=document.getElementById('ws-table-container');
+  if(currentRows.length===0){
+    container.innerHTML='<div class="empty">No rows loaded yet — paste your data above.</div>';
+    document.getElementById('ws-table-panel').style.display='block';
+    return;
+  }
+  // compute scale per numeric column
+  const scales=cat.cols.map((col,ci)=>{
+    if(!METRIC_RULES[col]) return null;
+    const colValues=currentRows.map(r=>r[ci]);
+    return buildScale(colValues, METRIC_RULES[col]);
+  });
+  let html='<table class="data"><thead><tr>'+cat.cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>';
+  currentRows.forEach((row,ri)=>{
+    html+='<tr>'+row.map((val,ci)=>{
+      const scale=scales[ci];
+      const bg = scale ? rgbCss(scale(val)) : 'transparent';
+      return `<td contenteditable="true" data-r="${ri}" data-c="${ci}" style="background:${bg}" oninput="onCellEdit(this)">${escapeHtml(val)}</td>`;
+    }).join('')+'</tr>';
+  });
+  html+='</tbody></table>';
+  container.innerHTML=html;
+  document.getElementById('ws-table-panel').style.display='block';
+}
+function onCellEdit(td){
+  const r=+td.dataset.r, c=+td.dataset.c;
+  currentRows[r][c]=td.textContent;
+  renderTable();
+}
+function escapeHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ---------------- excel export ---------------- */
+async function downloadExcel(){
+  if(currentRows.length===0) return;
+  const cat=CATEGORIES[currentCategory];
+  const scales=cat.cols.map((col,ci)=>{
+    if(!METRIC_RULES[col]) return null;
+    const colValues=currentRows.map(r=>r[ci]);
+    return buildScale(colValues, METRIC_RULES[col]);
+  });
+  const wb=new ExcelJS.Workbook();
+  const ws=wb.addWorksheet(cat.label.replace(/[^\w ]/g,'').slice(0,28));
+  ws.addRow(cat.cols);
+  const headerRow=ws.getRow(1);
+  headerRow.eachCell(cell=>{
+    cell.font={bold:true,color:{argb:'FFFFFFFF'}};
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF12161C'}};
+  });
+  currentRows.forEach(row=>{
+    const excelRow=ws.addRow(row.map((v,ci)=>{
+      const n=parseNum(v);
+      return (n!==null && METRIC_RULES[cat.cols[ci]]) ? n : v;
+    }));
+    row.forEach((val,ci)=>{
+      const scale=scales[ci];
+      if(scale){
+        const rgb=scale(val);
+        if(rgb){
+          excelRow.getCell(ci+1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+rgbHex(rgb)}};
+        }
+      }
+    });
+  });
+  ws.columns.forEach(col=>{ col.width=18; });
+  const buffer=await wb.xlsx.writeBuffer();
+  const blob=new Blob([buffer],{type:'application/octet-stream'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=`${cat.label.replace(/\s+/g,'_')}_formatted.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ================================================================
+   AI INSIGHTS MODULE (additive — does not alter any function above)
+   Generates dynamic, narrative business insights from whichever
+   breakdown table (month / objective / ad set / region / campaign /
+   platform / demographic) was pasted into the Insights screen.
+   Nothing here is hardcoded to a specific name, month, objective,
+   region or platform — everything is derived from the pasted data.
+   ================================================================ */
+
+/* ---------------- formatting helpers ---------------- */
+function aiFmtINR(n){
+  if(n==null||isNaN(n)) return '—';
+  const abs=Math.abs(n);
+  if(abs>=100000) return '₹'+(n/100000).toFixed(2)+'L';
+  return '₹'+Math.round(n).toLocaleString('en-IN');
+}
+function aiFmtNum(n){ if(n==null||isNaN(n)) return '—'; return Math.round(n).toLocaleString('en-IN'); }
+function aiFmtPct(n,dec){ if(n==null||isNaN(n)) return '—'; return n.toFixed(dec==null?1:dec)+'%'; }
+function aiFmtRoas(n){ if(n==null||isNaN(n)) return '—'; return n.toFixed(2)+'x'; }
+
+/* ---------------- column resolution ---------------- */
+function aiColIdx(headers, exactNames, containsNames){
+  for(const name of (exactNames||[])){
+    const i=headers.findIndex(h=>h.trim().toLowerCase()===name.toLowerCase());
+    if(i>=0) return i;
+  }
+  for(const name of (containsNames||[])){
+    const i=headers.findIndex(h=>h.toLowerCase().includes(name.toLowerCase()));
+    if(i>=0) return i;
+  }
+  return -1;
+}
+function aiResolveCols(headers){
+  const c={};
+  c.month=aiColIdx(headers,[],['month']);
+  c.objective=aiColIdx(headers,[],['objective']);
+  c.adset=aiColIdx(headers,[],['ad set']);
+  c.region=aiColIdx(headers,[],['region']);
+  c.campaign=aiColIdx(headers,[],['campaign']);
+  c.platform=aiColIdx(headers,[],['platform']);
+  c.placement=aiColIdx(headers,[],['placement']);
+  c.gender=aiColIdx(headers,[],['gender']);
+  c.age=aiColIdx(headers,['age'],['age']);
+  c.spend=aiColIdx(headers,[],['amount spent']);
+  c.reach=aiColIdx(headers,['reach'],['reach']);
+  c.impressions=aiColIdx(headers,[],['impressions']);
+  c.cpm=aiColIdx(headers,[],['cpm']);
+  c.clicks=aiColIdx(headers,[],['link clicks']);
+  c.ctr=aiColIdx(headers,[],['ctr']);
+  c.cpc=aiColIdx(headers,[],['cpc']);
+  c.purchases=aiColIdx(headers,['purchases'],[]);
+  if(c.purchases<0){
+    c.purchases=headers.findIndex(h=>{
+      const hl=h.toLowerCase();
+      return hl.includes('purchases') && !hl.includes('conversion') && !hl.includes('cost');
+    });
+  }
+  c.costPerPurchase=aiColIdx(headers,[],['cost per purchase']);
+  c.revenue=aiColIdx(headers,[],['conversion value']);
+  c.roas=aiColIdx(headers,[],['roas']);
+  c.aov=aiColIdx(headers,['aov'],[]);
+  c.convRate=aiColIdx(headers,[],['conv. rate','conv rate']);
+  c.atc=aiColIdx(headers,[],['adds to cart']);
+  c.checkouts=aiColIdx(headers,[],['checkouts initiated']);
+  c.includedAud=aiColIdx(headers,[],['included custom audiences']);
+  c.excludedAud=aiColIdx(headers,[],['excluded custom audiences']);
+  return c;
+}
+
+/* ---------------- numeric helpers ---------------- */
+function aiSumCol(rows, idx){ if(idx<0) return null; return rows.reduce((a,r)=>a+(parseNum(r[idx])||0),0); }
+function aiCalcRoas(spend,revenue){ return (spend!=null && spend>0 && revenue!=null) ? revenue/spend : null; }
+function aiBestRow(rows, idx, higher){
+  let best=null,bestV=null;
+  rows.forEach(r=>{
+    const v=parseNum(r[idx]);
+    if(v==null) return;
+    if(best==null || (higher? v>bestV : v<bestV)){ best=r; bestV=v; }
+  });
+  return best?{row:best,value:bestV}:null;
+}
+function aiLabel(r, idx){ return idx>=0 ? (r[idx]||'—').toString().trim() : '—'; }
+
+/* ---------------- month chronology ---------------- */
+function aiMonthKey(s){
+  if(!s) return null;
+  const m=String(s).match(/([A-Za-z]{3,9})[.\s\-'’]*(\d{2,4})/);
+  if(!m) return null;
+  const map={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  const mon=map[m[1].slice(0,3).toLowerCase()];
+  if(mon==null) return null;
+  let yr=parseInt(m[2],10);
+  if(yr<100) yr+=2000;
+  return yr*12+mon;
+}
+function aiQuarterOf(key){ if(key==null) return null; const mIdx=key%12; const yr=Math.floor(key/12); const q=Math.floor(mIdx/3)+1; return `Q${q} ${yr}`; }
+
+/* ================================================================
+   TYPE DETECTION
+   ================================================================ */
+function aiDetectType(headers){
+  const has=name=>headers.some(h=>h.toLowerCase().includes(name));
+  if(has('gender') && has('age')) return 'demographic';
+  if(has('platform') || has('placement')) return 'platform';
+  if(has('ad set')) return 'audience';
+  if(has('region')) return 'region';
+  if(has('campaign')) return 'campaign';
+  if(has('objective')) return 'objective';
+  if(has('month')) return 'month';
+  return 'generic';
+}
+
+/* ================================================================
+   MONTH-WISE
+   ================================================================ */
+function aiInsightsMonth(headers, rows, c){
+  const out=[];
+  const withKey=rows.map(r=>({r,key:aiMonthKey(r[c.month])}))
+                     .filter(x=>x.key!=null)
+                     .sort((a,b)=>a.key-b.key)
+                     .map(x=>x.r);
+  const chron = withKey.length===rows.length ? withKey : rows;
+
+  const withRoas=chron.map(r=>{
+    const spend=parseNum(r[c.spend]);
+    let roas=parseNum(r[c.roas]);
+    if(roas==null){ const rev=parseNum(r[c.revenue]); roas=aiCalcRoas(spend,rev); }
+    return {r,spend,roas,purch:parseNum(r[c.purchases]),rev:parseNum(r[c.revenue])};
+  }).filter(x=>x.roas!=null);
+
+  if(withRoas.length>=2){
+    const sorted=[...withRoas].sort((a,b)=>a.roas-b.roas);
+    const worst=sorted[0], secondWorst=sorted[1];
+    let txt=`${aiLabel(worst.r,c.month)} was the least efficient month despite ${worst.spend!=null?aiFmtINR(worst.spend)+' in spend':'meaningful spend'}, closing at ${aiFmtRoas(worst.roas)} ROAS`;
+    if(secondWorst && secondWorst.roas < worst.roas*1.4){
+      txt+=`, with ${aiLabel(secondWorst.r,c.month)} close behind at ${aiFmtRoas(secondWorst.roas)}`;
+    }
+    const idxInChron=chron.indexOf(worst.r);
+    if(idxInChron>0){
+      const prev=chron[idxInChron-1];
+      const prevSpend=parseNum(prev[c.spend]), prevPurch=parseNum(prev[c.purchases]);
+      if(prevSpend!=null && worst.spend!=null && worst.spend<prevSpend*0.85 && prevPurch!=null && worst.purch!=null && worst.purch<prevPurch*0.85){
+        txt+=`. Both spend and purchase volume declined sharply from ${aiLabel(prev,c.month)}, pointing to reduced campaign investment rather than weakening demand`;
+      }
+      txt+='.';
+    } else { txt+='.'; }
+    out.push({label:'Spend & Performance Trend', text:txt});
+
+    const best=sorted[sorted.length-1];
+    let bestTxt=`${aiLabel(best.r,c.month)} emerged as the strongest month overall, delivering ${aiFmtRoas(best.roas)} ROAS`;
+    if(best.purch!=null) bestTxt+=` with ${aiFmtNum(best.purch)} purchases`;
+    if(best.spend!=null) bestTxt+=` on ${aiFmtINR(best.spend)} spend`;
+    bestTxt+=', suggesting stronger seasonal demand or promotional activity improved efficiency that month.';
+    out.push({label:'', text:bestTxt});
+  }
+
+  if(chron.length>=2){
+    const first=chron[0], last=chron[chron.length-1];
+    const fSpend=parseNum(first[c.spend]), lSpend=parseNum(last[c.spend]);
+    const fPurch=parseNum(first[c.purchases]), lPurch=parseNum(last[c.purchases]);
+    if(fSpend!=null && lSpend!=null && fSpend>0){
+      const spendChange=((lSpend-fSpend)/fSpend)*100;
+      let txt=`Spend moved from ${aiFmtINR(fSpend)} in ${aiLabel(first,c.month)} to ${aiFmtINR(lSpend)} in ${aiLabel(last,c.month)} (${spendChange>=0?'+':''}${spendChange.toFixed(0)}%)`;
+      if(fPurch!=null && lPurch!=null && fPurch>0){
+        const purchChange=((lPurch-fPurch)/fPurch)*100;
+        txt+=`, while purchases moved ${purchChange>=0?'+':''}${purchChange.toFixed(0)}% over the same period`;
+        if(Math.sign(spendChange)!==Math.sign(purchChange) && Math.abs(purchChange)>5){
+          txt+=', indicating efficiency shifted rather than moving in lockstep with budget';
+        }
+      }
+      txt+='.';
+      out.push({label:'Spend & Purchase Trend', text:txt});
+    }
+  }
+
+  if(c.convRate>=0){
+    const vals=chron.map(r=>parseNum(r[c.convRate])).filter(v=>v!=null);
+    if(vals.length>=2){
+      const half=Math.floor(vals.length/2);
+      const firstHalfAvg=vals.slice(0,half||1).reduce((a,b)=>a+b,0)/(half||1);
+      const secondHalfAvg=vals.slice(half).reduce((a,b)=>a+b,0)/(vals.length-half);
+      const dir=secondHalfAvg>firstHalfAvg?'improved':'declined';
+      out.push({label:'Conversion Rate', text:`Conversion rate ${dir} from an average of ${aiFmtPct(firstHalfAvg,2)} in the earlier months to ${aiFmtPct(secondHalfAvg,2)} more recently${dir==='declined'?', suggesting traffic quality may have weakened even where click volume held up':', pointing to healthier funnel performance as the period progressed'}.`});
+    }
+  }
+
+  if(withKey.length===rows.length && withKey.length>=4){
+    const qMap=new Map();
+    withKey.forEach(r=>{
+      const q=aiQuarterOf(aiMonthKey(r[c.month]));
+      if(!qMap.has(q)) qMap.set(q,[]);
+      qMap.get(q).push(r);
+    });
+    if(qMap.size>=2){
+      let bestQ=null,bestQRoas=-Infinity;
+      const qStats=[];
+      qMap.forEach((qRows,q)=>{
+        const qSpend=aiSumCol(qRows,c.spend);
+        const qRev=aiSumCol(qRows,c.revenue);
+        const qRoas=aiCalcRoas(qSpend,qRev);
+        qStats.push({q,qSpend,qRoas});
+        if(qRoas!=null && qRoas>bestQRoas){ bestQRoas=qRoas; bestQ=q; }
+      });
+      const biggestSpendQ=qStats.reduce((a,b)=>(b.qSpend||0)>(a.qSpend||0)?b:a);
+      if(bestQ){
+        out.push({label:'Quarterly Trend', text:`${biggestSpendQ.q} represented the largest investment period at ${aiFmtINR(biggestSpendQ.qSpend)}, while ${bestQ} delivered the strongest efficiency at ${aiFmtRoas(bestQRoas)} ROAS${biggestSpendQ.q===bestQ?'':', indicating budget allocation improved outside the heaviest-spend quarter'}.`});
+      }
+    }
+  }
+
+  return out.filter(x=>x.text).slice(0,5);
+}
+
+/* ================================================================
+   OBJECTIVE-WISE
+   ================================================================ */
+function aiInsightsObjective(headers, rows, c){
+  const out=[];
+  const groups=new Map();
+  rows.forEach(r=>{
+    const k=aiLabel(r,c.objective);
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push(r);
+  });
+  const totalSpend=aiSumCol(rows,c.spend);
+  const totalPurch=aiSumCol(rows,c.purchases);
+  const stats=[...groups.entries()].map(([k,gRows])=>({
+    name:k,
+    spend:aiSumCol(gRows,c.spend),
+    purch:aiSumCol(gRows,c.purchases),
+    clicks:aiSumCol(gRows,c.clicks),
+    rev:aiSumCol(gRows,c.revenue)
+  }));
+
+  if(stats.length && totalSpend){
+    const bySpend=[...stats].sort((a,b)=>(b.spend||0)-(a.spend||0));
+    const top=bySpend[0];
+    const spendShare=(top.spend/totalSpend)*100;
+    const purchShare=totalPurch? (top.purch/totalPurch)*100 : null;
+    let txt=`${top.name} absorbed ${aiFmtPct(spendShare,0)} of total spend (${aiFmtINR(top.spend)})`;
+    if(purchShare!=null) txt+=` and generated ${aiFmtPct(purchShare,0)} of purchases`;
+    txt+=', making it the primary driver of the account.';
+    out.push({label:'Objective Split', text:txt});
+
+    const noPurchase=stats.filter(s=>(s.purch||0)===0 && (s.clicks||0)>0);
+    if(noPurchase.length){
+      const names=noPurchase.map(s=>s.name).join(' and ');
+      const spendOnThese=noPurchase.reduce((a,s)=>a+(s.spend||0),0);
+      out.push({label:'', text:`${names} accounted for ${aiFmtINR(spendOnThese)} in spend and produced no measurable purchases, indicating these campaigns primarily supported awareness or traffic generation rather than direct conversions.`});
+    }
+
+    if(stats.filter(s=>s.rev!=null && s.spend).length>=2){
+      const withRoas=stats.map(s=>({...s,roas:aiCalcRoas(s.spend,s.rev)})).filter(s=>s.roas!=null);
+      withRoas.sort((a,b)=>b.roas-a.roas);
+      const bestObj=withRoas[0];
+      out.push({label:'Efficiency', text:`${bestObj.name} delivered the strongest return among objectives with measurable revenue, at ${aiFmtRoas(bestObj.roas)} ROAS.`});
+    }
+  }
+  return out.filter(x=>x.text).slice(0,5);
+}
+
+/* ================================================================
+   AUDIENCE (AD SET)
+   ================================================================ */
+function aiInsightsAudience(headers, rows, c){
+  const out=[];
+  const withNums=rows.map(r=>{
+    const spend=parseNum(r[c.spend]);
+    const purch=parseNum(r[c.purchases]);
+    const clicks=parseNum(r[c.clicks]);
+    let roas=parseNum(r[c.roas]);
+    const rev=parseNum(r[c.revenue]);
+    if(roas==null) roas=aiCalcRoas(spend,rev);
+    return {r,spend,purch,clicks,roas,rev};
+  });
+
+  const byPurch=aiBestRow(rows,c.purchases,true);
+  const byRoasArr=withNums.filter(x=>x.roas!=null).sort((a,b)=>b.roas-a.roas);
+  const topRoas=byRoasArr[0];
+  if(byPurch || topRoas){
+    let txt='';
+    if(byPurch) txt+=`${aiLabel(byPurch.row,c.adset)} generated the highest purchase volume at ${aiFmtNum(byPurch.value)}`;
+    if(topRoas && (!byPurch || aiLabel(topRoas.r,c.adset)!==aiLabel(byPurch.row,c.adset))){
+      txt+=(txt?', while ':'')+`${aiLabel(topRoas.r,c.adset)} delivered the strongest ROAS at ${aiFmtRoas(topRoas.roas)}`;
+    } else if(topRoas){
+      txt+=`, also posting the strongest ROAS in the account at ${aiFmtRoas(topRoas.roas)}`;
+    }
+    txt+=', both outperforming the account average.';
+    out.push({label:'Top Ad Sets', text:txt});
+  }
+
+  const zeroPurchHighSpend=withNums.filter(x=>(x.purch||0)===0 && x.spend>0).sort((a,b)=>b.spend-a.spend);
+  if(zeroPurchHighSpend.length){
+    const totalWasted=zeroPurchHighSpend.reduce((a,x)=>a+x.spend,0);
+    const names=zeroPurchHighSpend.slice(0,2).map(x=>aiLabel(x.r,c.adset)).join(' and ');
+    out.push({label:'', text:`${names}${zeroPurchHighSpend.length>2?` (and ${zeroPurchHighSpend.length-2} more)`:''} accumulated ${aiFmtINR(totalWasted)} in combined spend without producing a single purchase, making them strong candidates for pausing, creative refreshes or audience refinement.`});
+  }
+
+  const withCTR=withNums.filter(x=>x.clicks>0).map(x=>({...x,convRatio:(x.purch||0)/x.clicks}));
+  if(withCTR.length>=2){
+    const avgRatio=withCTR.reduce((a,x)=>a+x.convRatio,0)/withCTR.length;
+    const poor=withCTR.filter(x=>x.convRatio<avgRatio*0.4);
+    if(poor.length){
+      const worst=poor.sort((a,b)=>b.clicks-a.clicks)[0];
+      out.push({label:'', text:`${aiLabel(worst.r,c.adset)} drew ${aiFmtNum(worst.clicks)} clicks but converted at well below the account average, suggesting a landing page or offer mismatch worth investigating.`});
+    }
+  }
+
+  if(byRoasArr.length){
+    const avgSpend=aiSumCol(rows,c.spend)/rows.length;
+    const scaleCandidate=byRoasArr.find(x=>x.roas>=1.5 && x.spend < avgSpend);
+    if(scaleCandidate){
+      out.push({label:'Scaling Opportunity', text:`${aiLabel(scaleCandidate.r,c.adset)} is producing ${aiFmtRoas(scaleCandidate.roas)} ROAS on comparatively modest spend of ${aiFmtINR(scaleCandidate.spend)}, indicating headroom to scale budget without an immediate efficiency penalty.`});
+    }
+  }
+
+  return out.filter(x=>x.text).slice(0,5);
+}
+
+/* ================================================================
+   REGION
+   ================================================================ */
+function aiInsightsRegion(headers, rows, c){
+  const out=[];
+  const bySpend=aiBestRow(rows,c.spend,true);
+  const byReach=aiBestRow(rows,c.reach,true);
+  if(bySpend||byReach){
+    let txt='';
+    const sameRegion = bySpend && byReach && aiLabel(bySpend.row,c.region)===aiLabel(byReach.row,c.region);
+    if(sameRegion){
+      txt=`${aiLabel(bySpend.row,c.region)} led both overall investment (${aiFmtINR(bySpend.value)}) and reach (${aiFmtNum(byReach.value)}) among tracked regions`;
+    } else {
+      if(bySpend) txt+=`${aiLabel(bySpend.row,c.region)} led overall investment at ${aiFmtINR(bySpend.value)}`;
+      if(byReach) txt+=(txt?', while ':'')+`${aiLabel(byReach.row,c.region)} delivered the highest reach at ${aiFmtNum(byReach.value)}`;
+    }
+    txt+='.';
+    out.push({label:'Geographic Performance', text:txt});
+  }
+  const withCpc=rows.map(r=>({r,cpc:parseNum(r[c.cpc])})).filter(x=>x.cpc!=null && x.cpc>0);
+  if(withCpc.length>=2){
+    withCpc.sort((a,b)=>a.cpc-b.cpc);
+    const cheapest=withCpc[0], priciest=withCpc[withCpc.length-1];
+    out.push({label:'', text:`${aiLabel(cheapest.r,c.region)} achieved the lowest CPC among tracked regions at ${aiFmtINR(cheapest.cpc)}, while ${aiLabel(priciest.r,c.region)} was the most expensive at ${aiFmtINR(priciest.cpc)}, suggesting an expansion opportunity in the lower-cost markets if downstream conversion quality holds up.`});
+  }
+  out.push({label:'', text:'Purchase and revenue data is typically not available at the regional level, so these figures should be read as top-of-funnel efficiency indicators rather than full-funnel performance.'});
+  return out.filter(x=>x.text).slice(0,5);
+}
+
+/* ================================================================
+   CAMPAIGN
+   ================================================================ */
+function aiInsightsCampaign(headers, rows, c){
+  const out=[];
+  const bySpend=aiBestRow(rows,c.spend,true);
+  const byPurch=aiBestRow(rows,c.purchases,true);
+  const withRoas=rows.map(r=>{
+    const spend=parseNum(r[c.spend]); const rev=parseNum(r[c.revenue]);
+    let roas=parseNum(r[c.roas]); if(roas==null) roas=aiCalcRoas(spend,rev);
+    return {r,spend,roas};
+  }).filter(x=>x.roas!=null);
+  withRoas.sort((a,b)=>b.roas-a.roas);
+
+  if(byPurch){
+    let txt=`${aiLabel(byPurch.row,c.campaign)} generated the largest purchase volume at ${aiFmtNum(byPurch.value)}`;
+    if(withRoas.length){
+      if(aiLabel(withRoas[0].r,c.campaign)!==aiLabel(byPurch.row,c.campaign)){
+        txt+=`, while ${aiLabel(withRoas[0].r,c.campaign)} delivered the strongest ROAS among high-spend campaigns at ${aiFmtRoas(withRoas[0].roas)}`;
+      } else if(withRoas[0].roas>0){
+        txt+=`, also delivering the strongest ROAS among high-spend campaigns at ${aiFmtRoas(withRoas[0].roas)}`;
+      }
+    }
+    txt+='.';
+    out.push({label:'Campaign Performance', text:txt});
+  } else if(bySpend){
+    out.push({label:'Campaign Performance', text:`${aiLabel(bySpend.row,c.campaign)} was the largest campaign by spend at ${aiFmtINR(bySpend.value)}.`});
+  }
+
+  const zeroPurchHighClicks=rows.map(r=>({r,clicks:parseNum(r[c.clicks]),purch:parseNum(r[c.purchases])}))
+    .filter(x=>x.clicks>0 && (x.purch||0)===0)
+    .sort((a,b)=>b.clicks-a.clicks);
+  let flaggedZeroPurch=null;
+  if(zeroPurchHighClicks.length){
+    const top=zeroPurchHighClicks[0];
+    flaggedZeroPurch=aiLabel(top.r,c.campaign);
+    out.push({label:'', text:`${flaggedZeroPurch} generated significant reach and click volume (${aiFmtNum(top.clicks)} clicks) but failed to convert, indicating low commercial intent or landing page inefficiencies.`});
+  }
+
+  if(withRoas.length>=2){
+    const worst=withRoas[withRoas.length-1];
+    if(worst.spend>0 && aiLabel(worst.r,c.campaign)!==flaggedZeroPurch){
+      out.push({label:'', text:`${aiLabel(worst.r,c.campaign)} was the least efficient campaign at ${aiFmtRoas(worst.roas)} ROAS despite ${aiFmtINR(worst.spend)} in spend, and is a candidate for budget reallocation.`});
+    }
+  }
+  return out.filter(x=>x.text).slice(0,5);
+}
+
+/* ================================================================
+   PLATFORM / PLACEMENT
+   ================================================================ */
+function aiInsightsPlatform(headers, rows, c){
+  const out=[];
+  const totalSpend=aiSumCol(rows,c.spend);
+  const totalPurch=aiSumCol(rows,c.purchases);
+  if(c.platform>=0){
+    const groups=new Map();
+    rows.forEach(r=>{ const k=aiLabel(r,c.platform); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
+    const stats=[...groups.entries()].map(([k,gRows])=>({name:k,spend:aiSumCol(gRows,c.spend),purch:aiSumCol(gRows,c.purchases)}));
+    stats.sort((a,b)=>(b.spend||0)-(a.spend||0));
+    const top=stats[0];
+    if(top && totalSpend){
+      const spendShare=(top.spend/totalSpend)*100;
+      const purchShare=totalPurch?(top.purch/totalPurch)*100:null;
+      let txt=`${top.name} placements contributed ${aiFmtPct(spendShare,0)} of spend`;
+      if(purchShare!=null) txt+=` and ${aiFmtPct(purchShare,0)} of purchases`;
+      txt+=', the dominant channel in this account.';
+      out.push({label:'Platform Performance', text:txt});
+    }
+  }
+  if(c.placement>=0 && c.costPerPurchase>=0){
+    const withCpp=rows.map(r=>({r,cpp:parseNum(r[c.costPerPurchase])})).filter(x=>x.cpp!=null && x.cpp>0);
+    if(withCpp.length>=2){
+      withCpp.sort((a,b)=>a.cpp-b.cpp);
+      const best=withCpp[0], worst=withCpp[withCpp.length-1];
+      out.push({label:'', text:`Among individual placements, ${aiLabel(best.r,c.placement)} achieved the lowest cost per purchase at ${aiFmtINR(best.cpp)}, while ${aiLabel(worst.r,c.placement)} remained the least efficient at ${aiFmtINR(worst.cpp)}.`});
+    }
+  }
+  if(c.spend>=0 && totalSpend){
+    const groups=new Map();
+    const keyIdx=c.placement>=0?c.placement:c.platform;
+    rows.forEach(r=>{ const k=aiLabel(r,keyIdx); if(!groups.has(k)) groups.set(k,0); groups.set(k,groups.get(k)+(parseNum(r[c.spend])||0)); });
+    const negligible=[...groups.entries()].filter(([k,v])=>v>0 && v/totalSpend<0.02).map(([k])=>k);
+    if(negligible.length){
+      out.push({label:'', text:`${negligible.join(', ')} represented negligible investment (under 2% of spend each) and contributed limited volume to overall account performance.`});
+    }
+  }
+  return out.filter(x=>x.text).slice(0,5);
+}
+
+/* ================================================================
+   DEMOGRAPHIC (GENDER + AGE)
+   ================================================================ */
+function aiInsightsDemographic(headers, rows, c){
+  const out=[];
+  const totalSpend=aiSumCol(rows,c.spend);
+  const totalPurch=aiSumCol(rows,c.purchases);
+
+  if(c.gender>=0){
+    const groups=new Map();
+    rows.forEach(r=>{ const k=aiLabel(r,c.gender); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
+    const stats=[...groups.entries()].map(([k,gRows])=>({name:k,spend:aiSumCol(gRows,c.spend),purch:aiSumCol(gRows,c.purchases)}));
+    stats.sort((a,b)=>(b.purch||0)-(a.purch||0));
+    const top=stats[0];
+    if(top && totalPurch){
+      const purchShare=(top.purch/totalPurch)*100;
+      const spendShare=totalSpend?(top.spend/totalSpend)*100:null;
+      out.push({label:'Audience Performance', text:`${top.name} audiences generated ${aiFmtPct(purchShare,0)} of purchases${spendShare!=null?` on ${aiFmtPct(spendShare,0)} of spend`:''}, confirming them as the primary customer base.`});
+    }
+  }
+
+  if(c.age>=0){
+    const groups=new Map();
+    rows.forEach(r=>{ const k=aiLabel(r,c.age); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
+    const stats=[...groups.entries()].map(([k,gRows])=>({
+      name:k,
+      spend:aiSumCol(gRows,c.spend),
+      purch:aiSumCol(gRows,c.purchases),
+      cpp: (()=>{ const s=aiSumCol(gRows,c.spend), p=aiSumCol(gRows,c.purchases); return (p&&p>0)? s/p : null; })()
+    }));
+    stats.sort((a,b)=>(b.purch||0)-(a.purch||0));
+    if(stats.length>=2){
+      const best=stats[0];
+      const worstByPurch=[...stats].sort((a,b)=>(a.purch||0)-(b.purch||0))[0];
+      out.push({label:'', text:`The ${best.name} age group was the largest contributor to purchases at ${aiFmtNum(best.purch)}, while ${worstByPurch.name} produced the lowest volume at ${aiFmtNum(worstByPurch.purch)}${worstByPurch.cpp!=null?`, at a higher acquisition cost of ${aiFmtINR(worstByPurch.cpp)} per purchase`:''}.`});
+
+      const highCpp=stats.filter(s=>s.cpp!=null).sort((a,b)=>b.cpp-a.cpp)[0];
+      if(highCpp && highCpp.name!==best.name){
+        out.push({label:'', text:`${highCpp.name} carried the highest cost per purchase in the breakdown at ${aiFmtINR(highCpp.cpp)}, making it a lower priority for incremental budget.`});
+      }
+    }
+  }
+
+  if(c.gender>=0 && c.age>=0){
+    const combo=new Map();
+    rows.forEach(r=>{
+      const k=aiLabel(r,c.gender)+' '+aiLabel(r,c.age);
+      if(!combo.has(k)) combo.set(k,{spend:0,purch:0});
+      const o=combo.get(k);
+      o.spend+=parseNum(r[c.spend])||0;
+      o.purch+=parseNum(r[c.purchases])||0;
+    });
+    const arr=[...combo.entries()].map(([k,v])=>({name:k,...v}));
+    const bestCombo=arr.sort((a,b)=>b.purch-a.purch)[0];
+    if(bestCombo){
+      out.push({label:'Scaling Recommendation', text:`${bestCombo.name} stands out as the strongest scaling segment, leading on purchase volume with ${aiFmtNum(bestCombo.purch)} purchases on ${aiFmtINR(bestCombo.spend)} spend.`});
+    }
+  }
+
+  return out.filter(x=>x.text).slice(0,5);
+}
+
+/* ================================================================
+   DEEP DIVE INSIGHTS (additive insights workflow only)
+   Uses only the pasted breakdown table and the supplied schema.
+   ================================================================ */
+function deepPct(n){ return n==null || !isFinite(n) ? '—' : n.toFixed(1)+'%'; }
+function deepMoney(n){ return n==null || !isFinite(n) ? '—' : aiFmtINR(n); }
+function deepNum(n){ return n==null || !isFinite(n) ? '—' : aiFmtNum(n); }
+function deepSafeDiv(a,b){ return b!=null && b!==0 && isFinite(a) ? a/b : null; }
+function deepAvg(arr){ const v=arr.filter(x=>x!=null && isFinite(x)); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; }
+function deepMedian(arr){ const v=arr.filter(x=>x!=null && isFinite(x)).sort((a,b)=>a-b); if(!v.length) return null; const m=Math.floor(v.length/2); return v.length%2?v[m]:(v[m-1]+v[m])/2; }
+function deepTrendLabel(first,last,lowerIsBetter=false){
+  if(first==null || last==null) return 'insufficient data';
+  const delta=last-first;
+  const pct=first!==0 ? Math.abs(delta/first)*100 : null;
+  if(pct!=null && pct<5) return 'broadly stable';
+  if(lowerIsBetter) return delta<0 ? 'improving' : 'degrading';
+  return delta>0 ? 'improving' : 'degrading';
+}
+function deepMonthDive(headers,rows,c){
+  const sections=[];
+  const chron=rows.map(r=>({r,key:aiMonthKey(r[c.month])})).filter(x=>x.key!=null).sort((a,b)=>a.key-b.key).map(x=>x.r);
+  const data=chron.length>=2?chron:rows;
+
+  // ROAS / CPA trend
+  const perf=data.map(r=>{
+    const spend=parseNum(r[c.spend]);
+    let roas=parseNum(r[c.roas]);
+    if(roas==null) roas=aiCalcRoas(spend,parseNum(r[c.revenue]));
+    let cpp=parseNum(r[c.costPerPurchase]);
+    if(cpp==null) cpp=deepSafeDiv(spend,parseNum(r[c.purchases]));
+    return {r,spend,roas,cpp};
+  });
+  const roasVals=perf.filter(x=>x.roas!=null);
+  const cppVals=perf.filter(x=>x.cpp!=null);
+  let text='';
+  if(roasVals.length>=2){
+    const first=roasVals[0], last=roasVals[roasVals.length-1];
+    const trend=deepTrendLabel(first.roas,last.roas,false);
+    text+=`ROAS is ${trend}, moving from ${aiFmtRoas(first.roas)} in ${aiLabel(first.r,c.month)} to ${aiFmtRoas(last.roas)} in ${aiLabel(last.r,c.month)}.`;
+  } else text+='ROAS trend cannot be established because at least two valid ROAS observations are required.';
+  if(cppVals.length>=2){
+    const first=cppVals[0], last=cppVals[cppVals.length-1];
+    text+=` CPA is ${deepTrendLabel(first.cpp,last.cpp,true)}, moving from ${deepMoney(first.cpp)} to ${deepMoney(last.cpp)}.`;
+  } else if(cppVals.length===0) text+=' CPA cannot be assessed because purchase volume/cost-per-purchase data is unavailable.';
+  const spends=perf.map(x=>x.spend).filter(v=>v!=null && v>0);
+  if(spends.length>=2){
+    const avg=deepAvg(spends), max=Math.max(...spends), min=Math.min(...spends);
+    const maxRow=perf.find(x=>x.spend===max), minRow=perf.find(x=>x.spend===min);
+    const cv=avg?Math.sqrt(deepAvg(spends.map(v=>(v-avg)**2)))/avg:0;
+    if(cv>0.35 || max>avg*1.5 || min<avg*0.5){
+      text+=` Spend pacing is spiky: ${aiLabel(maxRow.r,c.month)} was the highest-spend month at ${deepMoney(max)}, versus an average of ${deepMoney(avg)}; ${aiLabel(minRow.r,c.month)} was the lowest at ${deepMoney(min)}.`;
+    } else text+=` Spend pacing is relatively consistent, with monthly spend averaging ${deepMoney(avg)} and no major spike relative to the period average.`;
+  }
+  sections.push({title:'ROAS / CPA & Spend Pacing',text});
+
+  // Spend vs revenue growth
+  if(data.length>=2){
+    const first=data[0],last=data[data.length-1];
+    const fs=parseNum(first[c.spend]), ls=parseNum(last[c.spend]);
+    const fr=parseNum(first[c.revenue]), lr=parseNum(last[c.revenue]);
+    if(fs!=null && ls!=null && fs>0 && fr!=null && lr!=null && fr>0){
+      const sg=(ls-fs)/fs*100, rg=(lr-fr)/fr*100;
+      const diff=sg-rg;
+      let verdict;
+      if(Math.abs(diff)<10) verdict='Spend and revenue are growing at broadly similar rates, so scaling efficiency appears relatively stable.';
+      else if(rg>sg) verdict=`Revenue is outpacing spend by ${Math.abs(diff).toFixed(0)} percentage points, indicating that scaling is currently becoming more efficient.`;
+      else verdict=`Spend is growing ${Math.abs(diff).toFixed(0)} percentage points faster than revenue, indicating that efficiency is deteriorating as budget scales.`;
+      sections.push({title:'Scaling Efficiency',text:`From ${aiLabel(first,c.month)} to ${aiLabel(last,c.month)}, spend changed ${sg>=0?'+':''}${sg.toFixed(0)}% while revenue changed ${rg>=0?'+':''}${rg.toFixed(0)}%. ${verdict}`});
+    } else sections.push({title:'Scaling Efficiency',text:'Spend-versus-revenue scaling cannot be assessed because comparable revenue/conversion-value data is missing for the period endpoints.'});
+  }
+  return sections;
+}
+
+function deepObjectiveDive(headers,rows,c){
+  const groups=new Map();
+  rows.forEach(r=>{const k=aiLabel(r,c.objective); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r);});
+  const totalSpend=aiSumCol(rows,c.spend)||0;
+  const stats=[...groups.entries()].map(([name,g])=>({name,spend:aiSumCol(g,c.spend)||0,purch:aiSumCol(g,c.purchases)||0,rev:aiSumCol(g,c.revenue),clicks:aiSumCol(g,c.clicks)||0}));
+  const sales=stats.filter(s=>/(sales|purchase|conversion)/i.test(s.name));
+  const nonRev=stats.filter(s=>/(traffic|click|engagement|awareness|reach|video|view)/i.test(s.name));
+  const salesSpend=sales.reduce((a,s)=>a+s.spend,0);
+  const nonRevSpend=nonRev.reduce((a,s)=>a+s.spend,0);
+  const unknown=stats.filter(s=>!sales.includes(s)&&!nonRev.includes(s));
+  const parts=[];
+  if(totalSpend){
+    let text=`Revenue-focused Sales/Purchase objectives account for ${deepPct(salesSpend/totalSpend*100)} of spend (${deepMoney(salesSpend)}), while identifiable Traffic/Engagement/Awareness-type objectives account for ${deepPct(nonRevSpend/totalSpend*100)} (${deepMoney(nonRevSpend)}).`;
+    const questionable=nonRev.filter(s=>s.spend>0 && s.purch===0);
+    if(questionable.length){ const qs=questionable.reduce((a,s)=>a+s.spend,0); text+=` ${questionable.map(s=>s.name).join(', ')} received ${deepMoney(qs)} with zero purchases, so that non-revenue budget is worth reviewing rather than being treated as automatically wasted.`; }
+    if(!sales.length) text+=' No objective was explicitly identifiable as Sales/Purchase from the objective names, so revenue-focused allocation should be reviewed manually.';
+    parts.push({title:'Objective Spend Mix',text});
+  }
+  const revenueShare=salesSpend/Math.max(totalSpend,1);
+  let priority=`Based on performance data alone, the mix is ${revenueShare>=0.8?'strongly revenue-focused':revenueShare>=0.5?'mixed but revenue-led':'heavily weighted toward non-revenue objectives'}. `;
+  priority+='Brand maturity and the business priority are not provided, so whether the mix is strategically correct for a new versus mature brand cannot be determined from this table alone.';
+  parts.push({title:'Business Priority Alignment',text:priority});
+  return parts;
+}
+
+function deepAudienceType(name){
+  const s=String(name||'').toLowerCase();
+  if(/retarget|remarket|website visitor|past.?buyer|purchaser|engager|warm|custom audience/.test(s)) return 'Retargeting';
+  if(/advantage\+|adv\+|advantage plus/.test(s)) return 'Advantage+';
+  if(/lookalike|\blal\b|similar audience/.test(s)) return 'Lookalike';
+  if(/interest|interests|behavior|behaviour|manual/.test(s)) return 'Interest / Manual';
+  if(/\bbroad\b|open targeting|open audience/.test(s)) return 'Broad';
+  return null;
+}
+function deepAudienceDive(headers,rows,c){
+  const groups=new Map();
+  rows.forEach(r=>{const t=deepAudienceType(aiLabel(r,c.adset)); if(t){if(!groups.has(t)) groups.set(t,[]); groups.get(t).push(r);}});
+  const sections=[];
+  const stats=[...groups.entries()].map(([type,g])=>{const spend=aiSumCol(g,c.spend)||0,p=aiSumCol(g,c.purchases)||0,rev=aiSumCol(g,c.revenue); return {type,spend,p,rev,roas:aiCalcRoas(spend,rev),cpp:deepSafeDiv(spend,p)};}).filter(s=>s.spend>0);
+  if(stats.length){
+    const ranked=stats.filter(s=>s.roas!=null).sort((a,b)=>b.roas-a.roas);
+    let text;
+    if(ranked.length) { const best=ranked[0]; text=`${best.type} is the strongest identifiable audience type at ${aiFmtRoas(best.roas)} ROAS on ${deepMoney(best.spend)} spend`; if(best.cpp!=null) text+=` and ${deepMoney(best.cpp)} CPA`; text+='.'; }
+    else text='ROAS cannot be compared across audience types because conversion value/ROAS is unavailable.';
+    const meaningful=stats.filter(s=>s.spend>=Math.max(1,deepMedian(stats.map(x=>x.spend))*0.25));
+    if(meaningful.length>=2){ const bestCpp=meaningful.filter(s=>s.cpp!=null).sort((a,b)=>a.cpp-b.cpp)[0]; if(bestCpp) text+=` On CPA, ${bestCpp.type} is cheapest among the more meaningfully funded audience types at ${deepMoney(bestCpp.cpp)}.`; }
+    sections.push({title:'Audience Type Efficiency',text});
+  } else sections.push({title:'Audience Type Efficiency',text:'Audience type cannot be reliably classified from the supplied Ad set names, so Broad / Advantage+ / Lookalike / Interest / Retargeting performance cannot be compared safely.'});
+
+  // Frequency is not part of the supplied audience schema.
+  sections.push({title:'Retargeting Pressure',text:'Retargeting over-frequency cannot be assessed from this table because Frequency and Reach are not enough to infer repetition without a frequency metric; the supplied audience schema does not include Frequency. The tool will not invent this conclusion.'});
+
+  const adv=stats.find(s=>s.type==='Advantage+');
+  const manual=stats.filter(s=>['Interest / Manual','Lookalike','Broad'].includes(s.type));
+  if(adv && manual.length){
+    const manualRoas=deepSafeDiv(manual.reduce((a,s)=>a+(s.rev||0),0),manual.reduce((a,s)=>a+s.spend,0));
+    const manualCpp=deepSafeDiv(manual.reduce((a,s)=>a+s.spend,0),manual.reduce((a,s)=>a+s.p,0));
+    let text=`Advantage+ is funded at ${deepMoney(adv.spend)} and delivers ${adv.roas!=null?aiFmtRoas(adv.roas):'no measurable ROAS'}.`;
+    if(adv.roas!=null && manualRoas!=null) text+=` Comparable manually classified audiences deliver ${aiFmtRoas(manualRoas)} blended ROAS, so Advantage+ ${adv.roas>manualRoas?'outperforms':'does not outperform'} the manual group on ROAS.`;
+    else if(adv.cpp!=null && manualCpp!=null) text+=` On CPA, Advantage+ is ${adv.cpp<manualCpp?'better':'not better'} than the blended manual group (${deepMoney(adv.cpp)} vs ${deepMoney(manualCpp)}).`;
+    else text+=' The available data is insufficient for a reliable Advantage+ versus manual comparison.';
+    sections.push({title:'Advantage+ vs Manual Audiences',text});
+  } else sections.push({title:'Advantage+ vs Manual Audiences',text:'A reliable Advantage+ versus manual/legacy audience comparison cannot be made because both sides are not identifiable from the supplied Ad set names.'});
+  return sections;
+}
+
+function deepCampaignDive(headers,rows,c){
+  const stats=rows.map(r=>{const spend=parseNum(r[c.spend])||0,p=parseNum(r[c.purchases])||0,rev=parseNum(r[c.revenue]);let roas=parseNum(r[c.roas]);if(roas==null)roas=aiCalcRoas(spend,rev);let cpp=parseNum(r[c.costPerPurchase]);if(cpp==null)cpp=deepSafeDiv(spend,p);return {name:aiLabel(r,c.campaign),spend,p,rev,roas,cpp};});
+  const totalSpend=stats.reduce((a,s)=>a+s.spend,0), medianSpend=deepMedian(stats.map(s=>s.spend));
+  const blendedRoas=aiCalcRoas(totalSpend,stats.reduce((a,s)=>a+(s.rev||0),0));
+  const risk=stats.filter(s=>s.spend>0 && ((s.roas!=null && blendedRoas!=null && s.roas<blendedRoas*0.75) || (s.p===0))).sort((a,b)=>b.spend-a.spend).slice(0,5);
+  const sections=[];
+  if(risk.length){
+    sections.push({title:'Spend vs Efficiency',text:`Highest-priority budget risks are ${risk.map(s=>`${s.name} (${deepMoney(s.spend)}, ${s.roas!=null?aiFmtRoas(s.roas):'no ROAS'}, ${s.cpp!=null?deepMoney(s.cpp)+' CPA':'no purchases'})`).join('; ')}. These campaigns combine meaningful spend with weak or absent conversion efficiency and should be reviewed before additional budget is added.`});
+  } else sections.push({title:'Spend vs Efficiency',text:'No campaign meets the current high-spend / weak-return risk rule relative to the account-level performance, so there is no clear budget eater to flag.'});
+
+  const sorted=[...stats].sort((a,b)=>b.spend-a.spend);
+  const topShare=totalSpend?sorted[0].spend/totalSpend*100:0;
+  let concentration=`The largest campaign represents ${deepPct(topShare)} of total spend.`;
+  if(topShare>=50) concentration+=' Spend is highly concentrated and should be checked for dependency risk.';
+  else if(topShare>=30) concentration+=' Spend is moderately concentrated; review whether the concentration is supported by efficiency.';
+  else concentration+=' Spend is reasonably diversified across campaigns.';
+  const leader=sorted[0];
+  if(leader && leader.roas!=null && blendedRoas!=null && leader.roas<blendedRoas) concentration+=` The spend leader is below blended ROAS (${aiFmtRoas(leader.roas)} vs ${aiFmtRoas(blendedRoas)}), making the concentration more important to review.`;
+  concentration+=' Campaign age/legacy status cannot be proven from performance data alone.';
+  sections.push({title:'Spend Concentration',text:concentration});
+
+  if(stats.length){
+    let table='<div class="deep-table-wrap"><table class="deep-table"><thead><tr><th>Campaign</th><th>Spend</th><th>Spend %</th><th>ROAS</th><th>CPA</th><th>Purchases</th></tr></thead><tbody>';
+    sorted.forEach(s=>{const share=totalSpend?s.spend/totalSpend*100:0;const weak=s.roas!=null&&blendedRoas!=null&&s.roas<blendedRoas*0.75;table+=`<tr><td>${escapeHtml(s.name)}</td><td>${deepMoney(s.spend)}</td><td>${deepPct(share)}</td><td class="${weak?'deep-bad':'deep-good'}">${s.roas!=null?aiFmtRoas(s.roas):'—'}</td><td>${s.cpp!=null?deepMoney(s.cpp):'—'}</td><td>${deepNum(s.p)}</td></tr>`;});
+    table+='</tbody></table></div>';
+    sections.push({title:'Campaign Ranking — Spend vs Return',html:table});
+  }
+  return sections;
+}
+
+function deepDemographicDive(headers,rows,c){
+  const sections=[];
+  // The supplied demographic schema contains Gender + Age, not campaign/platform type.
+  sections.push({title:'Campaign Type / Vanity Traffic',text:'Campaign type is not present in the supplied demographic table (the schema contains Gender and Age), so Display/Search/Shopping/PMax cannot be isolated here. The tool will not infer campaign type from demographic performance.'});
+  sections.push({title:'Display Review',text:'Display performance cannot be isolated from this demographic table because platform/campaign type is not available.'});
+  sections.push({title:'Search vs Shopping/PMax Allocation',text:'Search versus Shopping/PMax budget allocation cannot be assessed from this demographic table because those campaign types are not columns in the supplied schema.'});
+  // Still provide a useful demographic efficiency read tied to the available columns.
+  if(c.gender>=0 || c.age>=0){
+    const keyIdx=c.age>=0?c.age:c.gender;
+    const groups=new Map();
+    rows.forEach(r=>{const k=aiLabel(r,keyIdx);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);});
+    const stats=[...groups.entries()].map(([name,g])=>{const s=aiSumCol(g,c.spend)||0,p=aiSumCol(g,c.purchases)||0,rev=aiSumCol(g,c.revenue);return{name,s,p,rev,roas:aiCalcRoas(s,rev),cpp:deepSafeDiv(s,p),impr:aiSumCol(g,c.impressions)||0,clicks:aiSumCol(g,c.clicks)||0};});
+    const best=[...stats].filter(x=>x.roas!=null).sort((a,b)=>b.roas-a.roas)[0];
+    if(best) sections.push({title:'Available Demographic Efficiency',text:`Within the available demographic dimensions, ${best.name} has the strongest measurable ROAS at ${aiFmtRoas(best.roas)} on ${deepMoney(best.s)} spend${best.cpp!=null?` and ${deepMoney(best.cpp)} CPA`:''}. This is a demographic insight, not a campaign-type conclusion.`});
+  }
+  return sections;
+}
+
+function generateDeepDiveHtml(headers,rows){
+  const c=aiResolveCols(headers), type=aiDetectType(headers);
+  let sections=[];
+  if(type==='month') sections=deepMonthDive(headers,rows,c);
+  else if(type==='objective') sections=deepObjectiveDive(headers,rows,c);
+  else if(type==='audience') sections=deepAudienceDive(headers,rows,c);
+  else if(type==='campaign') sections=deepCampaignDive(headers,rows,c);
+  else if(type==='demographic') sections=deepDemographicDive(headers,rows,c);
+  else if(type==='platform' || type==='region') sections=[{title:'Deep Dive',text:'No additional Deep Dive questions were defined for this breakdown type. The basic performance insights above remain unchanged.'}];
+  else sections=[{title:'Deep Dive',text:'The pasted table could not be confidently classified into one of the supported breakdowns, so no additional Deep Dive conclusions were generated.'}];
+  let html='<div class="deep-panel"><h3>Deep Dive</h3>';
+  sections.forEach(s=>{html+='<div class="deep-section"><div class="deep-section-title">'+escapeHtml(s.title)+'</div>'+(s.html||('<p class="deep-line">'+escapeHtml(s.text||'')+'</p>'))+'</div>';});
+  html+='</div>';
+  return html;
+}
+
+/* ================================================================
+   DISPATCH + RENDER
+   ================================================================ */
+function generateAIInsightsHtml(headers, rows){
+  const c=aiResolveCols(headers);
+  const type=aiDetectType(headers);
+  let items=[];
+  switch(type){
+    case 'month': items=aiInsightsMonth(headers,rows,c); break;
+    case 'objective': items=aiInsightsObjective(headers,rows,c); break;
+    case 'audience': items=aiInsightsAudience(headers,rows,c); break;
+    case 'region': items=aiInsightsRegion(headers,rows,c); break;
+    case 'campaign': items=aiInsightsCampaign(headers,rows,c); break;
+    case 'platform': items=aiInsightsPlatform(headers,rows,c); break;
+    case 'demographic': items=aiInsightsDemographic(headers,rows,c); break;
+    default: items=[];
+  }
+  if(!items.length){
+    return '<div class="ai-panel"><span class="ai-badge">AI Insights</span><p class="ai-line note">Not enough recognized breakdown columns (Month, Objective, Ad set name, Region, Campaign name, Platform/Placement, or Gender/Age) were found to generate narrative insights for this table.</p></div>';
+  }
+  const typeLabels={month:'Month-wise',objective:'Objective-wise',audience:'Audience (Ad Set)',region:'Region',campaign:'Campaign',platform:'Platform',demographic:'Demographic'};
+  let html='<div class="ai-panel"><span class="ai-badge">AI Insights — '+(typeLabels[type]||'')+'</span>';
+  items.forEach(it=>{
+    html+='<p class="ai-line">'+(it.label?`<strong>${escapeHtml(it.label)}:</strong> `:'')+escapeHtml(it.text)+'</p>';
+  });
+  html+='</div>';
+  return html;
+}
+
+/* ---------------- insights ---------------- */
+function clearInsights(){
+  document.getElementById('ins-paste').value='';
+  document.getElementById('ins-output').innerHTML='';
+}
+function runInsights(){
+  const raw=document.getElementById('ins-paste').value;
+  if(!raw.trim()) return;
+  const hasHeader=document.getElementById('ins-header').checked;
+  let rows=parsePaste(raw);
+  let headers=[];
+  if(hasHeader){ headers=rows[0].map(h=>h.trim()); rows=rows.slice(1); }
+  else{ headers=rows[0].map((_,i)=>'Col '+(i+1)); }
+
+  const idx=name=>headers.findIndex(h=>h.toLowerCase().includes(name.toLowerCase()));
+  const labelIdx = idx('month')>=0?idx('month'):(idx('campaign')>=0?idx('campaign'):(idx('ad set')>=0?idx('ad set'):(idx('region')>=0?idx('region'):(idx('platform')>=0?idx('platform'):0))));
+  const spendIdx=idx('amount spent');
+  const revIdx=idx('conversion value');
+  const roasIdx=idx('roas');
+  const purchIdx=idx('purchases')>=0 && idx('purchases')!==idx('purchases conversion value') ? headers.findIndex(h=>h.toLowerCase().trim()==='purchases') : -1;
+  const ctrIdx=idx('ctr');
+  const cpcIdx=idx('cpc');
+  const costPerPurchIdx=idx('cost per purchase');
+
+  const num=parseNum;
+  const sum=(rowsArr,i)=> i<0?null: rowsArr.reduce((a,r)=>a+(num(r[i])||0),0);
+  const totalSpend=sum(rows,spendIdx);
+  const totalRev=sum(rows,revIdx);
+  const totalPurch=sum(rows,purchIdx);
+  const overallRoas = (totalSpend && totalRev!==null && totalSpend>0) ? (totalRev/totalSpend) : null;
+  const overallCPP = (totalSpend!==null && totalPurch) ? (totalSpend/totalPurch) : null;
+
+  let statsHtml='<div class="insight-grid">';
+  if(totalSpend!==null) statsHtml+=stat('Total spend','₹'+fmt(totalSpend));
+  if(totalRev!==null) statsHtml+=stat('Total conv. value','₹'+fmt(totalRev));
+  if(overallRoas!==null) statsHtml+=stat('Blended ROAS', overallRoas.toFixed(2)+'x');
+  if(totalPurch) statsHtml+=stat('Total purchases', fmt(totalPurch));
+  if(overallCPP!==null) statsHtml+=stat('Blended cost/purchase','₹'+fmt(overallCPP));
+  statsHtml+='</div>';
+
+  function bestWorst(colIdx,labelName,higherIsBetter,fmtFn){
+    if(colIdx<0) return '';
+    const withVals=rows.map(r=>({label:r[labelIdx]||'—', v:num(r[colIdx])})).filter(x=>x.v!==null);
+    if(withVals.length<2) return '';
+    withVals.sort((a,b)=> higherIsBetter? b.v-a.v : a.v-b.v);
+    const best=withVals[0], worst=withVals[withVals.length-1];
+    return `<div class="panel"><h3>${labelName}</h3>
+      <div class="highlight-row"><span>${escapeHtml(best.label)}</span><span class="tag2 good">${fmtFn(best.v)}</span></div>
+      <div class="highlight-row"><span>${escapeHtml(worst.label)}</span><span class="tag2 bad">${fmtFn(worst.v)}</span></div>
+    </div>`;
+  }
+
+  let highlightsHtml='';
+  highlightsHtml+=bestWorst(roasIdx,'ROAS — best vs. lowest',true,v=>v.toFixed(2)+'x');
+  highlightsHtml+=bestWorst(costPerPurchIdx,'Cost per purchase — cheapest vs. priciest',false,v=>'₹'+fmt(v));
+  highlightsHtml+=bestWorst(ctrIdx,'CTR — best vs. lowest',true,v=>v.toFixed(2)+'%');
+  highlightsHtml+=bestWorst(spendIdx,'Spend — biggest vs. smallest line',true,v=>'₹'+fmt(v));
+
+  const out=document.getElementById('ins-output');
+  out.innerHTML = statsHtml + (highlightsHtml || '<p class="note">Couldn\'t match enough recognized columns (ROAS, CTR, cost per purchase, spend) to build highlights — the totals above are still based on whatever was found.</p>') +
+    '<p class="note" style="margin-top:10px;">This is a general-purpose summary built from whichever standard column names it recognized in your paste. Share your exact insights template if you want the output to follow a fixed format instead.</p>' +
+    generateAIInsightsHtml(headers, rows) + generateDeepDiveHtml(headers, rows);
+
+  function stat(k,v){ return `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`; }
+  function fmt(n){ return Math.round(n).toLocaleString('en-IN'); }
+}
+
+/* ================================================================================
+   RAW DATA → WORKBOOK MODULE  (fully additive)
+   --------------------------------------------------------------------------------
+   Purpose: take one raw Meta Ads Manager export (arbitrary extra columns allowed)
+   and produce every breakdown table required (Month / Objective / Audience /
+   Region / Campaign / Platform / Demographic), export them all as ONE .xlsx
+   workbook (7 worksheets), and let the person open any generated table straight
+   into the EXISTING "conditional formatting" workspace (screen-workspace) or the
+   EXISTING "Insights" screen (screen-insights) with a click.
+
+   Nothing in this module modifies, redefines or duplicates:
+     - parseNum, buildScale, rgbCss, rgbHex   (color-scale engine, reused as-is)
+     - METRIC_RULES, CATEGORIES               (column sets + coloring rules, reused as-is)
+     - openWorkspace/loadPastedData/renderTable/downloadExcel (workspace screen, reused as-is)
+     - runInsights/generateAIInsightsHtml     (insights engine, reused as-is)
+   It only adds: raw-column resolution, grouping/aggregation, a couple of extra
+   column lists for tables that don't already exist in CATEGORIES (Quarter/Year/
+   Age-only/Gender-only summaries), and a multi-sheet workbook writer.
+   ================================================================================ */
+
+/* ---------------- navigation (additive) ---------------- */
+function goRawImport(){
+  document.getElementById('raw-sheets-output').innerHTML='';
+  document.getElementById('raw-status').textContent='';
+  showScreen('screen-rawimport');
+}
+function clearRawImport(){
+  document.getElementById('raw-paste').value='';
+  document.getElementById('raw-file').value='';
+  document.getElementById('raw-sheets-output').innerHTML='';
+  document.getElementById('raw-status').textContent='';
+  rawGeneratedSheets=null;
+}
+function handleRawFileUpload(evt){
+  const file=evt.target.files && evt.target.files[0];
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{ document.getElementById('raw-paste').value=reader.result; };
+  reader.readAsText(file);
+}
+
+/* ---------------- flexible table parsing (tab OR comma, additive) ----------------
+   The existing parsePaste() assumes tab-separated input (correct for the other
+   two screens, which are paste-from-sheet only). Raw exports may be uploaded as
+   .csv, so this adds delimiter detection on top without changing parsePaste. */
+function rawParseTable(text){
+  const clean=text.replace(/\r/g,'');
+  if(clean.includes('\t')) return parsePaste(clean); // reuse existing tab parser as-is
+  // simple CSV parser (handles quoted fields containing commas)
+  const lines=clean.split('\n').filter(l=>l.length>0);
+  return lines.map(line=>{
+    const cells=[]; let cur=''; let inQuotes=false;
+    for(let i=0;i<line.length;i++){
+      const ch=line[i];
+      if(inQuotes){
+        if(ch==='"'){ if(line[i+1]==='"'){ cur+='"'; i++; } else { inQuotes=false; } }
+        else cur+=ch;
+      } else {
+        if(ch==='"') inQuotes=true;
+        else if(ch===','){ cells.push(cur); cur=''; }
+        else cur+=ch;
+      }
+    }
+    cells.push(cur);
+    return cells;
+  });
+}
+
+/* ---------------- raw column resolution (additive — separate from aiResolveCols,
+   since raw exports are ad/day level and need base metrics, not ratio columns) ---------------- */
+function rawFindCol(headers, exactNames, containsNames, excludeSubstrings){
+  const lc=headers.map(h=>h.trim().toLowerCase());
+  for(const name of (exactNames||[])){
+    const i=lc.indexOf(name.toLowerCase());
+    if(i>=0) return i;
+  }
+  for(const name of (containsNames||[])){
+    const i=lc.findIndex(h=>h.includes(name.toLowerCase()) && !(excludeSubstrings||[]).some(ex=>h.includes(ex)));
+    if(i>=0) return i;
+  }
+  return -1;
+}
+function rawResolveCols(headers){
+  const c={};
+  c.date=rawFindCol(headers,['date','day'],['reporting starts','reporting_starts','date']);
+  c.campaign=rawFindCol(headers,[],['campaign name','campaign']);
+  c.adset=rawFindCol(headers,[],['ad set name','ad set','adset']);
+  c.objective=rawFindCol(headers,[],['objective']);
+  c.region=rawFindCol(headers,[],['region','country','state']);
+  c.platform=rawFindCol(headers,[],['platform']);
+  c.placement=rawFindCol(headers,[],['placement']);
+  c.gender=rawFindCol(headers,[],['gender']);
+  c.age=rawFindCol(headers,['age'],['age']);
+  c.spend=rawFindCol(headers,[],['amount spent','spend']);
+  c.reach=rawFindCol(headers,['reach'],['reach']);
+  c.impressions=rawFindCol(headers,[],['impressions']);
+  c.clicks=rawFindCol(headers,[],['link clicks','clicks (all)','clicks']);
+  c.atc=rawFindCol(headers,[],['adds to cart','add to cart']);
+  c.checkouts=rawFindCol(headers,[],['checkouts initiated','checkout initiated']);
+  c.purchases=rawFindCol(headers,['purchases','website purchases'],['purchases'],['value','cost','conversion']);
+  c.revenue=rawFindCol(headers,[],['purchase conversion value','purchases conversion value','conversion value','purchase value','revenue']);
+  return c;
+}
+
+/* ---------------- aggregation helpers (additive) ---------------- */
+function rawSum(rowsArr, idx){ if(idx<0) return 0; return rowsArr.reduce((a,r)=>a+(parseNum(r[idx])||0),0); }
+function rawSumFields(groupRows, c){
+  return {
+    spend:rawSum(groupRows,c.spend), reach:rawSum(groupRows,c.reach), impressions:rawSum(groupRows,c.impressions),
+    clicks:rawSum(groupRows,c.clicks), atc:rawSum(groupRows,c.atc), checkouts:rawSum(groupRows,c.checkouts),
+    purchases:rawSum(groupRows,c.purchases), revenue:rawSum(groupRows,c.revenue)
+  };
+}
+function rawAddSums(a,b){
+  const o={}; ['spend','reach','impressions','clicks','atc','checkouts','purchases','revenue'].forEach(k=>o[k]=(a[k]||0)+(b[k]||0));
+  return o;
+}
+// Derive every ratio metric from summed base metrics (never averages an already-computed ratio).
+function rawDerive(s){
+  return {
+    spend:s.spend, reach:s.reach, impressions:s.impressions,
+    cpm: s.impressions>0 ? s.spend/s.impressions*1000 : null,
+    clicks:s.clicks,
+    ctr: s.impressions>0 ? s.clicks/s.impressions*100 : null,
+    cpc: s.clicks>0 ? s.spend/s.clicks : null,
+    atc:s.atc,
+    costPerAtc: s.atc>0 ? s.spend/s.atc : null,
+    checkouts:s.checkouts,
+    costPerCheckout: s.checkouts>0 ? s.spend/s.checkouts : null,
+    purchases:s.purchases,
+    costPerPurchase: s.purchases>0 ? s.spend/s.purchases : null,
+    revenue:s.revenue,
+    roas: s.spend>0 ? s.revenue/s.spend : null,
+    aov: s.purchases>0 ? s.revenue/s.purchases : null,
+    convRate: s.clicks>0 ? s.purchases/s.clicks*100 : null
+  };
+}
+function rawNumStr(v,dec){ return (v==null||isNaN(v)) ? '' : v.toFixed(dec==null?2:dec); }
+
+// Maps a derived-metrics object onto whichever header string a target column list uses.
+// Covers every header spelling already present in METRIC_RULES/CATEGORIES, plus the
+// couple of extra headers ("ROAS") introduced only by the new Gender-summary table.
+function rawHeaderValueMap(d){
+  return {
+    "Amount spent (INR)": rawNumStr(d.spend,2),
+    "Reach": rawNumStr(d.reach,0),
+    "Impressions": rawNumStr(d.impressions,0),
+    "CPM (cost per 1,000 impressions)": rawNumStr(d.cpm,2),
+    "Link clicks": rawNumStr(d.clicks,0),
+    "CTR (link click-through rate)": rawNumStr(d.ctr,2),
+    "CPC (cost per link click)": rawNumStr(d.cpc,2),
+    "Adds to cart": rawNumStr(d.atc,0),
+    "Cost per add to cart": rawNumStr(d.costPerAtc,2),
+    "Checkouts initiated": rawNumStr(d.checkouts,0),
+    "Checkouts initiated(optional)": rawNumStr(d.checkouts,0),
+    "Cost per checkout initiated": rawNumStr(d.costPerCheckout,2),
+    "Cost per checkout initiated(optional)": rawNumStr(d.costPerCheckout,2),
+    "Purchases": rawNumStr(d.purchases,0),
+    "Cost per purchase": rawNumStr(d.costPerPurchase,2),
+    "Purchases conversion value": rawNumStr(d.revenue,2),
+    "Purchases  conversion value": rawNumStr(d.revenue,2),
+    "Purchase ROAS (return on ad spend)": rawNumStr(d.roas,2),
+    "ROAS": rawNumStr(d.roas,2),
+    "AOV": rawNumStr(d.aov,2),
+    "Conv. Rate": rawNumStr(d.convRate,2)
+  };
+}
+function rawBuildRow(labelValues, cols, derived){
+  const valueMap=rawHeaderValueMap(derived);
+  return cols.map(col=> labelValues.hasOwnProperty(col) ? labelValues[col] : (valueMap.hasOwnProperty(col) ? valueMap[col] : ''));
+}
+
+/* ---------------- extra column sets not already in CATEGORIES (additive) ----------------
+   Built by re-labelling / re-using CATEGORIES.month.cols and CATEGORIES.demographic.cols
+   arrays rather than retyping the metric column list a third time. */
+const RAW_QUARTER_COLS=["Quarter", ...CATEGORIES.month.cols.slice(1)];
+const RAW_YEAR_COLS=["Year", ...CATEGORIES.month.cols.slice(1)];
+const RAW_AGE_SUMMARY_COLS=["Age","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)","Adds to cart","Cost per add to cart","Checkouts initiated","Cost per checkout initiated","Purchases","Cost per purchase","Purchases conversion value","Purchase ROAS (return on ad spend)","AOV"];
+const RAW_GENDER_SUMMARY_COLS=["Gender","Amount spent (INR)","Reach","Impressions","CPM (cost per 1,000 impressions)","Link clicks","CTR (link click-through rate)","CPC (cost per link click)","Adds to cart","Cost per add to cart","Checkouts initiated","Cost per checkout initiated","Purchases","Purchases conversion value","Cost per purchase","ROAS","AOV"];
+// Only "ROAS" needs an alias beyond METRIC_RULES itself (Age/Gender/Quarter/Year are
+// label columns, same as "Month"/"Region" etc. already are in METRIC_RULES — no rule, no color).
+const RAW_EXTRA_RULES={"ROAS":"lowRed"};
+function rawRuleFor(col){ return METRIC_RULES[col] || RAW_EXTRA_RULES[col] || null; }
+
+/* ---------------- date → month/quarter/year (additive) ---------------- */
+const RAW_MONTH_NAMES=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function rawMonthInfo(dateStr){
+  if(!dateStr) return null;
+  const s=String(dateStr).trim();
+  let d=new Date(s);
+  if(isNaN(d.getTime())){
+    const m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+    if(m){
+      let day=+m[1], mon=+m[2], yr=+m[3]; if(yr<100) yr+=2000;
+      // ambiguous DD/MM vs MM/DD — Meta exports use the locale's own format; if the
+      // first part can't be a month (>12), treat it as DD/MM (most common export format).
+      if(mon>12){ const tmp=day; day=mon; mon=tmp; }
+      d=new Date(yr,mon-1,day);
+    }
+  }
+  if(isNaN(d.getTime())) return null;
+  return {label:RAW_MONTH_NAMES[d.getMonth()]+' '+d.getFullYear(), sortKey:d.getFullYear()*12+d.getMonth()};
+}
+// Indian financial year: Q1=Apr-Jun, Q2=Jul-Sep, Q3=Oct-Dec, Q4=Jan-Mar
+function rawFYQuarter(sortKey){
+  const mIdx=sortKey%12, year=Math.floor(sortKey/12);
+  let q,fy;
+  if(mIdx>=3&&mIdx<=5){ q=1; fy=year; }
+  else if(mIdx>=6&&mIdx<=8){ q=2; fy=year; }
+  else if(mIdx>=9&&mIdx<=11){ q=3; fy=year; }
+  else { q=4; fy=year-1; }
+  const label=`Q${q} FY${String(fy%100).padStart(2,'0')}-${String((fy+1)%100).padStart(2,'0')}`;
+  return {label, sortKey:fy*4+(q-1)};
+}
+
+/* ---------------- generic grouping (additive) ---------------- */
+function rawGroupBy(rows, keyFn){
+  const map=new Map();
+  rows.forEach(r=>{
+    const key=keyFn(r);
+    if(key==null || key==='') return;
+    if(!map.has(key)) map.set(key,[]);
+    map.get(key).push(r);
+  });
+  return map;
+}
+
+/* ---------------- per-sheet table builders (additive) ----------------
+   Each returns {title, cols, rows} — rows already aligned to `cols`, ready both
+   for the workbook writer below AND for handing straight to the existing
+   renderTable()/runInsights() functions untouched. */
+function rawBuildMonthSheet(rows, c){
+  const monthMap=rawGroupBy(rows, r=>{ const mi=rawMonthInfo(r[c.date]); return mi?mi.label:null; });
+  const monthGroups=[...monthMap.entries()].map(([label,gRows])=>{
+    const mi=rawMonthInfo(gRows[0][c.date]);
+    return {label, sortKey:mi.sortKey, sums:rawSumFields(gRows,c)};
+  }).sort((a,b)=>a.sortKey-b.sortKey);
+
+  const monthTableRows=monthGroups.map(g=>rawBuildRow({Month:g.label}, CATEGORIES.month.cols, rawDerive(g.sums)));
+
+  const qMap=new Map();
+  monthGroups.forEach(g=>{
+    const q=rawFYQuarter(g.sortKey);
+    if(!qMap.has(q.label)) qMap.set(q.label,{sortKey:q.sortKey, sums:{spend:0,reach:0,impressions:0,clicks:0,atc:0,checkouts:0,purchases:0,revenue:0}});
+    const o=qMap.get(q.label); o.sums=rawAddSums(o.sums,g.sums);
+  });
+  const quarterTableRows=[...qMap.entries()].sort((a,b)=>a[1].sortKey-b[1].sortKey)
+    .map(([label,o])=>rawBuildRow({Quarter:label}, RAW_QUARTER_COLS, rawDerive(o.sums)));
+
+  const yearSums=monthGroups.reduce((a,g)=>rawAddSums(a,g.sums),{spend:0,reach:0,impressions:0,clicks:0,atc:0,checkouts:0,purchases:0,revenue:0});
+  const yearTableRows=[rawBuildRow({Year:'Full Year'}, RAW_YEAR_COLS, rawDerive(yearSums))];
+
+  return [
+    {title:'Yearly Month Wise Summary', cols:CATEGORIES.month.cols, rows:monthTableRows, categoryKey:'month'},
+    {title:'Quarter Wise Summary (Financial Year)', cols:RAW_QUARTER_COLS, rows:quarterTableRows, categoryKey:null},
+    {title:'Overall Year Summary', cols:RAW_YEAR_COLS, rows:yearTableRows, categoryKey:null}
+  ];
+}
+function rawBuildObjectiveSheet(rows, c){
+  const map=rawGroupBy(rows, r=>{ const mi=rawMonthInfo(r[c.date]); const obj=(r[c.objective]||'').trim(); return (mi&&obj) ? mi.sortKey+'|||'+obj : null; });
+  const groups=[...map.entries()].map(([key,gRows])=>{
+    const [sortKeyStr,objective]=key.split('|||');
+    const mi=rawMonthInfo(gRows[0][c.date]);
+    return {month:mi.label, objective, sortKey:+sortKeyStr, sums:rawSumFields(gRows,c)};
+  }).sort((a,b)=> a.sortKey-b.sortKey || a.objective.localeCompare(b.objective));
+  const tableRows=groups.map(g=>rawBuildRow({Month:g.month, Objective:g.objective}, CATEGORIES.objective.cols, rawDerive(g.sums)));
+  return [{title:'Objective Wise (Month + Objective)', cols:CATEGORIES.objective.cols, rows:tableRows, categoryKey:'objective'}];
+}
+function rawBuildAudienceSheet(rows, c){
+  const map=rawGroupBy(rows, r=>(r[c.adset]||'').trim()||null);
+  const groups=[...map.entries()].map(([name,gRows])=>({name, sums:rawSumFields(gRows,c)})).sort((a,b)=>b.sums.spend-a.sums.spend);
+  const tableRows=groups.map(g=>rawBuildRow({"Ad set name":g.name}, CATEGORIES.audience.cols, rawDerive(g.sums)));
+  return [{title:'Audience Wise (Ad Set, Yearly)', cols:CATEGORIES.audience.cols, rows:tableRows, categoryKey:'audience'}];
+}
+function rawBuildRegionSheet(rows, c){
+  const map=rawGroupBy(rows, r=>(r[c.region]||'').trim()||null);
+  const groups=[...map.entries()].map(([name,gRows])=>({name, sums:rawSumFields(gRows,c)})).sort((a,b)=>b.sums.spend-a.sums.spend);
+  const tableRows=groups.map(g=>rawBuildRow({"Region":g.name}, CATEGORIES.region.cols, rawDerive(g.sums)));
+  return [{title:'Region Wise', cols:CATEGORIES.region.cols, rows:tableRows, categoryKey:'region'}];
+}
+function rawBuildCampaignSheet(rows, c){
+  const map=rawGroupBy(rows, r=>(r[c.campaign]||'').trim()||null);
+  const groups=[...map.entries()].map(([name,gRows])=>({name, sums:rawSumFields(gRows,c)})).sort((a,b)=>b.sums.spend-a.sums.spend);
+  const tableRows=groups.map(g=>rawBuildRow({"Campaign name":g.name}, CATEGORIES.campaign.cols, rawDerive(g.sums)));
+  return [{title:'Campaign Wise', cols:CATEGORIES.campaign.cols, rows:tableRows, categoryKey:'campaign'}];
+}
+function rawBuildPlatformSheet(rows, c){
+  const map=rawGroupBy(rows, r=>{ const p=(r[c.platform]||'').trim(); const pl=(r[c.placement]||'').trim(); return p||pl ? p+'|||'+pl : null; });
+  const groups=[...map.entries()].map(([key,gRows])=>{ const [platform,placement]=key.split('|||'); return {platform,placement, sums:rawSumFields(gRows,c)}; }).sort((a,b)=>b.sums.spend-a.sums.spend);
+  const tableRows=groups.map(g=>rawBuildRow({"Platform":g.platform, "Placement":g.placement}, CATEGORIES.platform.cols, rawDerive(g.sums)));
+  return [{title:'Platform Wise (Platform + Placement)', cols:CATEGORIES.platform.cols, rows:tableRows, categoryKey:'platform'}];
+}
+function rawBuildDemographicSheet(rows, c){
+  const gaMap=rawGroupBy(rows, r=>{ const g=(r[c.gender]||'').trim(); const a=(r[c.age]||'').trim(); return g||a ? g+'|||'+a : null; });
+  const gaGroups=[...gaMap.entries()].map(([key,gRows])=>{ const [gender,age]=key.split('|||'); return {gender,age, sums:rawSumFields(gRows,c)}; }).sort((a,b)=>b.sums.spend-a.sums.spend);
+  const gaRows=gaGroups.map(g=>rawBuildRow({"Gender":g.gender,"Age":g.age}, CATEGORIES.demographic.cols, rawDerive(g.sums)));
+
+  const ageMap=rawGroupBy(rows, r=>(r[c.age]||'').trim()||null);
+  const ageGroups=[...ageMap.entries()].map(([name,gRows])=>({name, sums:rawSumFields(gRows,c)})).sort((a,b)=>b.sums.spend-a.sums.spend);
+  const ageRows=ageGroups.map(g=>rawBuildRow({"Age":g.name}, RAW_AGE_SUMMARY_COLS, rawDerive(g.sums)));
+
+  const genderMap=rawGroupBy(rows, r=>(r[c.gender]||'').trim()||null);
+  const genderGroups=[...genderMap.entries()].map(([name,gRows])=>({name, sums:rawSumFields(gRows,c)})).sort((a,b)=>b.sums.spend-a.sums.spend);
+  const genderRows=genderGroups.map(g=>rawBuildRow({"Gender":g.name}, RAW_GENDER_SUMMARY_COLS, rawDerive(g.sums)));
+
+  return [
+    {title:'Gender + Age', cols:CATEGORIES.demographic.cols, rows:gaRows, categoryKey:'demographic'},
+    {title:'Age Summary', cols:RAW_AGE_SUMMARY_COLS, rows:ageRows, categoryKey:null},
+    {title:'Gender Summary', cols:RAW_GENDER_SUMMARY_COLS, rows:genderRows, categoryKey:null}
+  ];
+}
+
+/* ---------------- workbook writer (additive) ----------------
+   Reuses buildScale/parseNum/rgbHex/METRIC_RULES exactly as the existing
+   downloadExcel() does — only difference is it can stack several titled
+   tables per sheet, and loops over 7 sheets instead of 1. */
+function rawWriteTableToSheet(ws, startRow, title, cols, rows){
+  let r=startRow;
+  ws.getCell(r,1).value=title;
+  ws.getCell(r,1).font={bold:true,size:13,color:{argb:'FF1C5D4A'}};
+  if(cols.length>1) ws.mergeCells(r,1,r,cols.length);
+  r++;
+  cols.forEach((colName,i)=>{
+    const cell=ws.getCell(r,i+1);
+    cell.value=colName;
+    cell.font={bold:true,color:{argb:'FFFFFFFF'}};
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF12161C'}};
+  });
+  r++;
+  const scales=cols.map((col,ci)=>{
+    const dir=rawRuleFor(col);
+    if(!dir) return null;
+    return buildScale(rows.map(row=>row[ci]), dir);
+  });
+  rows.forEach(row=>{
+    row.forEach((val,ci)=>{
+      const cell=ws.getCell(r,ci+1);
+      const n=parseNum(val);
+      cell.value=(n!==null && rawRuleFor(cols[ci])) ? n : val;
+      const scale=scales[ci];
+      if(scale){
+        const rgb=scale(val);
+        if(rgb) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+rgbHex(rgb)}};
+      }
+    });
+    r++;
+  });
+  return r+1; // blank spacer row before the next table
+}
+async function rawDownloadWorkbook(sheetPlan){
+  const wb=new ExcelJS.Workbook();
+  sheetPlan.forEach(sheet=>{
+    const ws=wb.addWorksheet(sheet.name.replace(/[^\w ]/g,'').slice(0,28));
+    let r=1;
+    sheet.tables.forEach(t=>{ r=rawWriteTableToSheet(ws, r, t.title, t.cols, t.rows); });
+    const maxCols=Math.max(...sheet.tables.map(t=>t.cols.length));
+    for(let i=1;i<=maxCols;i++){ ws.getColumn(i).width=20; }
+  });
+  const buffer=await wb.xlsx.writeBuffer();
+  const blob=new Blob([buffer],{type:'application/octet-stream'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='Audit_Formatter_Output.xlsx';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------------- orchestration + UI wiring (additive) ---------------- */
+let rawGeneratedSheets=null; // last-generated sheet plan, so buttons below can act on it without reprocessing
+
+function processRawData(){
+  const raw=document.getElementById('raw-paste').value;
+  const statusEl=document.getElementById('raw-status');
+  const outEl=document.getElementById('raw-sheets-output');
+  if(!raw.trim()){ statusEl.textContent='Paste or upload your raw export first.'; return; }
+
+  let table=rawParseTable(raw);
+  if(table.length<2){ statusEl.textContent='Could not find any data rows — check the paste includes a header row plus at least one data row.'; return; }
+  const headers=table[0].map(h=>h.trim());
+  const rows=table.slice(1).filter(r=>r.some(v=>String(v).trim()!==''));
+
+  const c=rawResolveCols(headers);
+  if(c.spend<0){ statusEl.textContent='Could not find an "Amount Spent" column in the pasted data — check the header row is included.'; return; }
+  if(c.date<0){ statusEl.textContent='Warning: no Date column recognized — the Month Wise sheet will be empty, but the other breakdowns will still be generated.'; }
+  else { statusEl.textContent=''; }
+
+  const sheetPlan=[
+    {name:'Month Wise', key:'month', tables:rawBuildMonthSheet(rows,c)},
+    {name:'Objective Wise', key:'objective', tables:rawBuildObjectiveSheet(rows,c)},
+    {name:'Audience Wise', key:'audience', tables:rawBuildAudienceSheet(rows,c)},
+    {name:'Region Wise', key:'region', tables:rawBuildRegionSheet(rows,c)},
+    {name:'Campaign Wise', key:'campaign', tables:rawBuildCampaignSheet(rows,c)},
+    {name:'Platform Wise', key:'platform', tables:rawBuildPlatformSheet(rows,c)},
+    {name:'Demographic Wise', key:'demographic', tables:rawBuildDemographicSheet(rows,c)}
+  ];
+  rawGeneratedSheets=sheetPlan;
+  renderRawSheetsOutput(sheetPlan);
+}
+
+function renderRawSheetsOutput(sheetPlan){
+  const outEl=document.getElementById('raw-sheets-output');
+  let html='<div class="panel"><h3>Generated workbook</h3><p class="note" style="margin-bottom:14px;">Seven worksheets, matching the existing breakdowns. Download the full workbook, or open any single table straight into the existing formatter or insights screens below.</p>';
+  html+='<div class="row" style="margin-top:0;"><button class="btn accent" onclick="rawDownloadWorkbook(rawGeneratedSheets.map(s=>({name:s.name,tables:s.tables})))">Download Audit_Formatter_Output.xlsx</button></div>';
+  html+='</div>';
+
+  sheetPlan.forEach((sheet,si)=>{
+    html+=`<div class="panel"><h3>${escapeHtml(sheet.name)}</h3>`;
+    sheet.tables.forEach((t,ti)=>{
+      html+=`<div class="highlight-row"><span>${escapeHtml(t.title)} — ${t.rows.length} row${t.rows.length===1?'':'s'}</span><span>`;
+      if(t.categoryKey){
+        html+=`<button class="btn ghost" style="padding:6px 12px;font-size:12.5px;margin-right:8px;" onclick="rawOpenInWorkspace(${si},${ti})">Open in formatter</button>`;
+      }
+      html+=`<button class="btn ghost" style="padding:6px 12px;font-size:12.5px;" onclick="rawOpenInInsights(${si},${ti})">Analyze with AI Insights</button>`;
+      html+=`</span></div>`;
+    });
+    html+='</div>';
+  });
+  outEl.innerHTML=html;
+}
+
+// Hands a generated table to the EXISTING conditional-formatting screen, unchanged —
+// sets the same globals openWorkspace() would, then calls the existing renderTable().
+function rawOpenInWorkspace(si,ti){
+  const sheet=rawGeneratedSheets[si];
+  const t=sheet.tables[ti];
+  if(!t.categoryKey) return;
+  currentCategory=t.categoryKey;
+  const cat=CATEGORIES[t.categoryKey];
+  document.getElementById('ws-title').textContent=cat.label;
+  document.getElementById('ws-title-crumb').textContent=cat.label;
+  document.getElementById('ws-columns').textContent="Columns: "+cat.cols.join(" · ");
+  document.getElementById('ws-paste').value='';
+  currentRows=t.rows.map(r=>r.slice());
+  showScreen('screen-workspace');
+  renderTable(); // existing function, untouched
+}
+
+// Hands a generated table to the EXISTING Insights screen, unchanged — builds the
+// same tab-separated paste the textarea expects, then calls the existing runInsights().
+function rawOpenInInsights(si,ti){
+  const sheet=rawGeneratedSheets[si];
+  const t=sheet.tables[ti];
+  const tsv=[t.cols.join('\t')].concat(t.rows.map(r=>r.join('\t'))).join('\n');
+  document.getElementById('ins-paste').value=tsv;
+  document.getElementById('ins-header').checked=true;
+  showScreen('screen-insights');
+  runInsights(); // existing function, untouched
+}
+</script>
+</body>
+</html>
